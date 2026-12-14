@@ -96,6 +96,14 @@ struct MeView: View {
   @Environment(AppModel.self) private var model
   @State private var showGallery = false
 
+  /// 状态条要能解释「为什么待同步」，不能只甩一个黄字
+  private var syncLabel: String {
+    if model.offline { return "离线模式" }
+    if model.isSynced { return "已同步" }
+    if model.dirty { return "待同步 · 改动已存本机" }
+    return "待同步"
+  }
+
   var body: some View {
     NavigationStack {
       List {
@@ -124,19 +132,38 @@ struct MeView: View {
 
         Section("同步") {
           LabeledContent("状态") {
-            Text(model.isSynced ? "已同步" : "待同步")
+            Text(syncLabel)
               .foregroundStyle(model.isSynced ? Theme.green : Theme.orange)
           }
           LabeledContent("版本") { Text("rev \(model.rev)") }
+          if model.dirty {
+            LabeledContent("本地改动") {
+              Text("已保存到本机")
+                .foregroundStyle(Theme.orange)
+            }
+          }
           if model.conflictCount > 0 {
             LabeledContent("合并冲突") {
               Text("\(model.conflictCount) 处")
                 .foregroundStyle(Theme.orange)
             }
           }
+          if let last = model.lastSync {
+            LabeledContent("上次同步") {
+              Text(last.formatted(date: .abbreviated, time: .shortened))
+                .foregroundStyle(Theme.muted)
+            }
+          }
+          if model.needsSignIn {
+            Button("登录已过期，点此重新登录") {
+              Task { await model.signOut() }
+            }
+            .foregroundStyle(Theme.orange)
+          }
           Button("立即同步") {
             Task { try? await model.refresh() }
           }
+          .disabled(model.busy || model.offline)
         }
 
         Section("开发") {
