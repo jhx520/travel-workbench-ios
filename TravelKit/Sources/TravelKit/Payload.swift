@@ -100,6 +100,14 @@ public struct PayloadDocument: Codable, Equatable, Sendable {
     bills.filter { $0.tripId == tripId }
   }
 
+  public var packing: [PackingItem] {
+    items(Collections.packing).map { PackingItem(raw: $0) }.filter { !$0.id.isEmpty }
+  }
+
+  public func packing(forTrip tripId: String) -> [PackingItem] {
+    packing.filter { $0.tripId == tripId }
+  }
+
   /* ---------- 写回 ---------- */
   /// 按 id 替换一条；不存在则追加。用于编辑后落盘。
   public mutating func upsert(_ collection: String, id: String, _ item: AnyJSON) {
@@ -114,6 +122,18 @@ public struct PayloadDocument: Codable, Equatable, Sendable {
 
   public mutating func remove(_ collection: String, id: String) {
     setItems(collection, items(collection).filter { $0["id"]?.textValue != id })
+  }
+
+  /// 就地改一条：拿到原始 JSON 改完再写回，没碰的字段一律不动。
+  /// 勾选 / 改金额都走这里 —— 用结构体重建会把网页版写进去的字段洗掉。
+  @discardableResult
+  public mutating func update(_ collection: String, id: String,
+                              _ transform: (AnyJSON) -> AnyJSON) -> Bool {
+    var list = items(collection)
+    guard let idx = list.firstIndex(where: { $0["id"]?.textValue == id }) else { return false }
+    list[idx] = transform(list[idx])
+    setItems(collection, list)
+    return true
   }
 }
 

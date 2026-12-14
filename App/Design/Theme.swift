@@ -77,6 +77,18 @@ extension Color {
   init(hex: UInt32) {
     self.init(uiColor: UIColor(rgb: hex))
   }
+
+  /// "#3b82f6" / "3b82f6" → Color。分类色来自服务端数据，格式不可控，认不出来就用灰
+  init(hexString: String) {
+    var s = hexString.trimmingCharacters(in: .whitespacesAndNewlines)
+    if s.hasPrefix("#") { s.removeFirst() }
+    if s.count == 8 { s = String(s.prefix(6)) }   // 带 alpha 的一律忽略
+    guard s.count == 6, let v = UInt32(s, radix: 16) else {
+      self.init(hex: 0xC3CBD8)
+      return
+    }
+    self.init(hex: v)
+  }
 }
 
 extension UIColor {

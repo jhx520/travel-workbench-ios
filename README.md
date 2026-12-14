@@ -20,20 +20,31 @@ app-dev/
 │  ├─ GlassKit/Glass.swift  # 玻璃层：iOS 26 原生 / iOS 18 降级
 │  ├─ Net/
 │  │  ├─ APIClient.swift    # Cookie 会话 + ETag 304 + 409 冲突
-│  │  └─ AppModel.swift     # 会话 / 数据 / 同步状态
+│  │  ├─ AppModel.swift     # 会话 / 数据 / 同步状态
+│  │  └─ Mutations.swift    # 写入路径：改本地 doc → push()
+│  ├─ Support/AppDate.swift # DatePicker ↔ "yyyy-MM-dd"（本地时区）
 │  └─ Features/
 │     ├─ Login/LoginView.swift
 │     ├─ Root/RootView.swift      # 4 个 tab + 我的
 │     ├─ Trips/TripsView.swift    # 行程列表 / 卡 / 详情
+│     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细
+│     ├─ Budget/LedgerView.swift     # 记账流水 + 合计 + 支出结构
+│     ├─ Budget/BillSheets.swift     # 记一笔 + 结算方案
+│     ├─ Pack/PackView.swift         # 打包清单（分组勾选 + 底部输入）
 │     └─ Gallery/DesignGalleryView.swift   # 设计画廊（代替 Preview）
 ├─ TravelKit/               # 跨平台核心包（无 SwiftUI 依赖，Windows 可测）
 │  ├─ Sources/TravelKit/
 │  │  ├─ AnyJSON.swift      # 无损 JSON 树
-│  │  ├─ Payload.swift      # 9 个集合的结构保证
+│  │  ├─ Payload.swift      # 9 个集合的结构保证 + upsert/update/remove
 │  │  ├─ Views.swift        # Trip / Bill / Companion 视图
 │  │  ├─ Settlement.swift   # 分摊结算（移植 site/js/split.js）
+│  │  ├─ Currency.swift     # 币种表 + 汇率（含默认汇率兜底）
+│  │  ├─ Bills.swift        # BillDraft / BillCategory
+│  │  ├─ TripDraft.swift    # 新建行程的字段规则
+│  │  ├─ Packing.swift      # 打包条目 + 四个分类
 │  │  ├─ TripClock.swift    # 天数 / 第几天
 │  │  ├─ Money.swift        # 分 <-> 元
+│  │  ├─ UID.swift          # id 生成（与网页版同约定）
 │  │  └─ PayloadMerge.swift # 三方合并（409 之后用）
 │  └─ Tests/TravelKitTests/
 ├─ project.yml              # XcodeGen 工程描述（不手写 .pbxproj）
@@ -46,16 +57,18 @@ app-dev/
 
 ## 2. 现在到哪一步了
 
-已完成 **P0（链路验证）+ P0.5（地基）**：
+已完成 **P0（链路验证）+ P0.5（地基）+ 写入层**：
 
-- [x] 核心逻辑包 + 单测：结算、日期、三方合并、JSON 无损
+- [x] 核心逻辑包 + 单测：结算、日期、三方合并、JSON 无损、币种与草稿字段
 - [x] 设计 token、玻璃组件（含 iOS 18 降级）、设计画廊
 - [x] 登录页（服务器地址 / 测试连接 / 离线使用）
 - [x] 4 tab 骨架、行程列表与详情（含结算摘要）
 - [x] APIClient：Cookie 会话、ETag 304、409 冲突合并
 - [x] XcodeGen + Codemagic 配置
+- [x] 写入路径：记一笔、改金额、删账单、打包清单增删勾选、新建/编辑/删除行程
+- [x] 结算页（转账方案 + 每人净额）、支出结构条、预算进度
 
-没做（按 P1–P5 排）：新建行程、路线地图与拖拽排序、记一笔、SwiftData 离线、推送、行程单导出。
+没做（按 P4–P5 排）：MapKit 路线与地点拖拽排序、SwiftData 离线真源与变更队列、行程单导出、推送。
 
 ---
 
@@ -152,10 +165,22 @@ tab bar、浮动按钮、toolbar、sheet 顶栏才用玻璃；内容卡片是纯
 
 ## 8. 下一步
 
-| 阶段 | 内容 | 验收 |
+| 阶段 | 内容 | 状态 |
 |---|---|---|
-| P1 | 骨架补完：空态插画、错误提示、服务器地址校验、设置页 | 冷启动到进 tab 全程原生手感 |
-| P2 | 行程：新建/编辑、MapKit 路线、长按拖拽排序、地点详情 sheet | 建行程 → 加地点 → 调序 → 回写全通 |
-| P3 | 记账：记一笔、按行程账单、结算页（复用 `Settlement`）、打包清单 | 与网页版 `split.js` 逐分对齐 |
-| P4 | 离线：SwiftData 本地真源、变更队列、后台刷新、冲突提示 | 飞行模式可写，恢复网络自动补推 |
-| P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签流程写进脚本 | 真机走完一趟完整旅行 |
+| P1 | 骨架补完：空态、错误提示、服务器地址校验 | ✅ 登录页有「测试连接」，各页有引导式空态 |
+| P2 | 行程：新建/编辑、同行人与分组、MapKit 路线、地点排序 | 🚧 新建/编辑/同行人/分组已通，路线与地点排序未做 |
+| P3 | 记账：记一笔、按行程账单、结算页、打包清单 | ✅ 三块都可写，与网页版字段逐项对齐 |
+| P4 | 离线：本地真源、变更队列、恢复网络自动补推 | 未开始（当前是「内存真源 + 失败标待同步」） |
+| P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签脚本 | 未开始 |
+
+### 写入层到底写了什么
+
+App 原来只能读。这一版补上了写入路径，所有改动都是「先改本地 doc（界面立刻生效）→ 再 push()」：
+
+- `App/Net/Mutations.swift`：`saveBill` / `updateBillAmount` / `deleteBill` / `addPackingItem` / `togglePacking` / `deletePackingItem` / `saveTrip` / `deleteTrip`
+- `TravelKit/Bills.swift`：`BillDraft`（对齐网页版 `budget.js` 的 patch 字段与量纲）、`BillCategory`
+- `TravelKit/TripDraft.swift`：`TripDraft`（日期只填一头自动补齐、budget 取整、分组写两遍）
+- `TravelKit/Currency.swift`：币种表 + 汇率，`rateOf()` 的「settings 缺项退回默认值」也照抄了
+
+**顺手修掉一个真 bug**：本位币字段是 `settings.currency`，不是 `settings.baseCurrency`。写错的话本位币永远是 CNY，外币账单的合计与结算全错 —— 现在有 `testBaseCurrencyReadsCurrencyKey` 盯着。
+

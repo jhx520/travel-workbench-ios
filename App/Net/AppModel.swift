@@ -194,17 +194,24 @@ final class AppModel {
   }
 
   func settlement(for trip: TripView) -> SettlementResult {
-    let rates = doc.settings["rates"]?.objectValue ?? [:]
-    var parsed: [String: Double] = [:]
-    for (key, value) in rates {
-      if let v = value.doubleValue { parsed[key] = v }
-    }
-    let base = doc.settings["baseCurrency"]?.textValue ?? "CNY"
-    return Settlement.settle(
+    Settlement.settle(
       trip: trip,
       bills: bills(for: trip),
-      rates: parsed,
-      baseCurrency: base
+      rates: Currency.rates(doc.settings),
+      baseCurrency: Currency.base(doc.settings)
     )
+  }
+
+  /* ---------- settings 派生 ---------- */
+  var billCategories: [BillCategory] {
+    BillCategory.resolve(doc.settings)
+  }
+
+  var baseCurrency: String {
+    Currency.base(doc.settings)
+  }
+
+  var rates: [String: Double] {
+    Currency.rates(doc.settings)
   }
 }

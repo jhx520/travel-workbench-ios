@@ -91,32 +91,6 @@ struct ComingSoonView: View {
   }
 }
 
-struct LedgerView: View {
-  var body: some View {
-    NavigationStack {
-      ComingSoonView(
-        title: "按行程看账",
-        detail: "P3 落地：记一笔、按行程的支出结构、同行人分摊与转账方案。",
-        systemImage: "yensign.circle"
-      )
-      .navigationTitle("记账")
-    }
-  }
-}
-
-struct PackView: View {
-  var body: some View {
-    NavigationStack {
-      ComingSoonView(
-        title: "打包清单",
-        detail: "P3 落地：按证件 / 电子 / 生活 / 衣物分组的勾选清单，进度跟随行程概览。",
-        systemImage: "checklist"
-      )
-      .navigationTitle("准备")
-    }
-  }
-}
-
 /* ---------- 我的 ---------- */
 struct MeView: View {
   @Environment(AppModel.self) private var model

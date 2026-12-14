@@ -3,6 +3,7 @@ import TravelKit
 
 struct TripsView: View {
   @Environment(AppModel.self) private var model
+  @State private var creating = false
 
   var body: some View {
     NavigationStack {
@@ -28,12 +29,23 @@ struct TripsView: View {
       .background(Theme.canvas)
       .navigationTitle("我的行程")
       .toolbar {
-        ToolbarItem(placement: .topBarTrailing) {
+        ToolbarItem(placement: .topBarLeading) {
           syncBadge
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+          Button {
+            creating = true
+          } label: {
+            Image(systemName: "plus")
+          }
+          .accessibilityLabel("新建行程")
         }
       }
       .refreshable {
         do { try await model.refresh() } catch { }
+      }
+      .sheet(isPresented: $creating) {
+        TripEditorView(editing: nil)
       }
     }
   }
@@ -60,7 +72,7 @@ struct TripsView: View {
       Text(model.offline ? "离线模式还没有行程" : "还没有行程")
         .font(Theme.Font.headline)
         .foregroundStyle(Theme.ink)
-      Text("在网页版新建一趟，或等 P2 的「新建行程」上线。\n两份数据是同一份，建完这里就会看到。")
+      Text("点右上角 + 新建一趟。\n或者去网页版建，两份数据是同一份，建完这里就会看到。")
         .font(Theme.Font.caption)
         .foregroundStyle(Theme.muted)
         .multilineTextAlignment(.center)
@@ -189,7 +201,24 @@ struct TripCard: View {
 /* ---------- 行程详情（P2 会长成完整的概览 + 路线）---------- */
 struct TripDetailView: View {
   @Environment(AppModel.self) private var model
-  let trip: TripView
+  @Environment(\.dismiss) private var dismiss
+
+  private let initial: TripView
+  private let tripId: String
+
+  @State private var editing = false
+  @State private var confirmingDelete = false
+
+  init(trip: TripView) {
+    self.initial = trip
+    self.tripId = trip.id
+  }
+
+  /* 始终从 doc 里取最新一份：编辑完返回这一页要立刻看到新名字新日期，
+     拿着进页时的快照会像没保存一样 */
+  private var trip: TripView {
+    model.trip(withId: tripId) ?? initial
+  }
 
   private var settlement: SettlementResult {
     model.settlement(for: trip)
@@ -208,6 +237,38 @@ struct TripDetailView: View {
     .background(Theme.canvas)
     .navigationTitle(trip.name.isEmpty ? "行程" : trip.name)
     .navigationBarTitleDisplayMode(.inline)
+    .toolbar {
+      ToolbarItem(placement: .topBarTrailing) {
+        Menu {
+          Button {
+            editing = true
+          } label: {
+            Label("编辑行程", systemImage: "pencil")
+          }
+          Button(role: .destructive) {
+            confirmingDelete = true
+          } label: {
+            Label("删除行程", systemImage: "trash")
+          }
+        } label: {
+          Image(systemName: "ellipsis.circle")
+        }
+      }
+    }
+    .sheet(isPresented: $editing) {
+      TripEditorView(editing: trip)
+    }
+    .confirmationDialog("删除「\(trip.name)」？", isPresented: $confirmingDelete, titleVisibility: .visible) {
+      Button("删除行程和它下面的账单", role: .destructive) {
+        Task {
+          await model.deleteTrip(id: tripId)
+          dismiss()
+        }
+      }
+      Button("取消", role: .cancel) { }
+    } message: {
+      Text("这趟行程的账单和打包清单会一起删掉，网页版上也会同步消失。")
+    }
   }
 
   private var summaryCard: some View {
