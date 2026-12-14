@@ -95,7 +95,16 @@ extension AppModel {
     let existing = draft.id.isEmpty
       ? nil
       : doc.item(PayloadDocument.Collections.trips, id: draft.id)
-    let item = draft.apply(to: existing)
+    var item = draft.apply(to: existing)
+    /* 天数缩了就把越界的地点收回待规划：留着「第 7 天」的卡片，
+       点进去改的是不存在的日期，用户只能猜 */
+    let days = item["days"]?.intValue ?? 0
+    if days > 0 {
+      let spots = SpotPlan.spots(in: item)
+      if spots.contains(where: { $0.day > days }) {
+        item = SpotPlan.replacing(SpotPlan.clamped(spots, days: days), in: item)
+      }
+    }
     let id = item["id"]?.textValue ?? UID.next("trip")
     doc.upsert(PayloadDocument.Collections.trips, id: id, item)
     await push()
