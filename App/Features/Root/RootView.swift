@@ -36,7 +36,7 @@ struct SplashView: View {
   }
 }
 
-/* ---------- 主框架：4 个 tab ----------
+/* ---------- 主框架：5 个 tab ----------
    tab bar 不自己画。iOS 26 的原生 TabView 本身就是液态玻璃，
    iOS 18 是系统半透明材质 —— 系统给的永远比自己模拟的准。
    自绘玻璃只用在「浮在内容之上」的东西上：浮动按钮、状态条。 */
@@ -50,17 +50,21 @@ struct MainTabs: View {
         .tabItem { Label("行程", systemImage: "airplane") }
         .tag(0)
 
+      SpotsView()
+        .tabItem { Label("规划", systemImage: "mappin.and.ellipse") }
+        .tag(1)
+
       LedgerView()
         .tabItem { Label("记账", systemImage: "yensign.circle") }
-        .tag(1)
+        .tag(2)
 
       PackView()
         .tabItem { Label("准备", systemImage: "checklist") }
-        .tag(2)
+        .tag(3)
 
       MeView()
         .tabItem { Label("我的", systemImage: "person.crop.circle") }
-        .tag(3)
+        .tag(4)
     }
     .tint(Theme.accentFill)
   }

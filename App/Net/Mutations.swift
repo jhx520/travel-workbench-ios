@@ -117,6 +117,70 @@ extension AppModel {
     await push()
   }
 
+  /* ---------- 行程规划（地点） ----------
+
+     地点是**内嵌在行程上的**（trip.spots），没有独立集合。
+     所以每次改动都是「改数组 → 整条 trip 写回」，不新建集合：
+     网页版读的就是这个位置，另起炉灶等于两端各存一份。 */
+
+  func spots(in tripId: String) -> [SpotView] {
+    guard !tripId.isEmpty,
+          let trip = doc.item(PayloadDocument.Collections.trips, id: tripId) else { return [] }
+    return SpotPlan.spots(in: trip)
+  }
+
+  /// 写回时顺手归一化（先按天、再按卡片顺序），照抄网页版拖完的写法
+  private func writeSpots(_ spots: [SpotView], tripId: String) {
+    doc.update(PayloadDocument.Collections.trips, id: tripId) { raw in
+      SpotPlan.replacing(spots, in: raw)
+    }
+  }
+
+  /// 加一个地点。名字重复或没名字返回空串（网页版也是按 name 挡的）
+  @discardableResult
+  func addSpot(_ draft: SpotDraft, tripId: String) async -> String {
+    guard draft.isValid, !tripId.isEmpty else { return "" }
+    var list = spots(in: tripId)
+    guard !SpotPlan.contains(name: draft.trimmedName, in: list) else { return "" }
+    var item = draft
+    if item.id.isEmpty { item.id = UID.next("sp") }
+    list.append(SpotView(raw: item.json))
+    writeSpots(list, tripId: tripId)
+    await push()
+    return item.id
+  }
+
+  /// 改一个地点：只覆盖草稿拥有的字段，网页版塞进来的 notes/custom 原样留着
+  func updateSpot(_ draft: SpotDraft, tripId: String) async {
+    guard draft.isValid, !tripId.isEmpty else { return }
+    let list = spots(in: tripId)
+    guard !SpotPlan.contains(name: draft.trimmedName, in: list, except: draft.id) else { return }
+    writeSpots(list.map { spot in
+      spot.id == draft.id ? SpotView(raw: draft.applied(to: spot.raw)) : spot
+    }, tripId: tripId)
+    await push()
+  }
+
+  func deleteSpot(id: String, tripId: String) async {
+    guard !tripId.isEmpty else { return }
+    writeSpots(spots(in: tripId).filter { $0.id != id }, tripId: tripId)
+    await push()
+  }
+
+  /// 当天内拖拽排序（承接 List 的 onMove 索引）
+  func moveSpot(day: Int, from: IndexSet, to: Int, tripId: String) async {
+    guard !tripId.isEmpty else { return }
+    writeSpots(SpotPlan.move(spots(in: tripId), day: day, from: from, to: to), tripId: tripId)
+    await push()
+  }
+
+  /// 挪到另一天 / 挪进待规划
+  func moveSpot(id: String, toDay day: Int, at index: Int? = nil, tripId: String) async {
+    guard !tripId.isEmpty else { return }
+    writeSpots(SpotPlan.move(spots(in: tripId), id: id, toDay: day, at: index), tripId: tripId)
+    await push()
+  }
+
   /* ---------- 汇总 ---------- */
 
   func trip(withId id: String) -> TripView? {
