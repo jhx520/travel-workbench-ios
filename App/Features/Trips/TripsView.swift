@@ -33,7 +33,7 @@ struct TripsView: View {
         }
       }
       .refreshable {
-        try? await model.refresh()
+        do { try await model.refresh() } catch { }
       }
     }
   }

@@ -26,19 +26,30 @@ workflows:
     scripts:
       - name: 跑核心逻辑单测
         script: |
-          set -e
           cd "$CM_BUILD_DIR/TravelKit"
-          swift test
+          LOG=/tmp/swift-test.log
+          set +e
+          swift test > "$LOG" 2>&1
+          STATUS=$?
+          set -e
+          echo "===== 单测 error 摘要 ====="
+          grep -nE "error:" "$LOG" | head -40 || true
+          echo "===== 单测结尾 20 行 ====="
+          tail -20 "$LOG"
+          exit $STATUS
       - name: 生成 Xcode 工程
         script: |
           set -e
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           cd "$CM_BUILD_DIR"
           xcodegen generate --spec project.yml
+          echo "--- 生成的 scheme / target ---"
+          ls -d *.xcodeproj
       - name: 编译（不签名）
         script: |
-          set -e
           cd "$CM_BUILD_DIR"
+          LOG=/tmp/xcodebuild.log
+          set +e
           xcodebuild \
             -project TravelApp.xcodeproj \
             -scheme "$SCHEME" \
@@ -48,7 +59,16 @@ workflows:
             -destination 'generic/platform=iOS' \
             CODE_SIGNING_ALLOWED=NO \
             CODE_SIGNING_REQUIRED=NO \
-            CODE_SIGN_IDENTITY=""
+            CODE_SIGN_IDENTITY="" \
+            > "$LOG" 2>&1
+          STATUS=$?
+          set -e
+          # 失败时把真正的 error 行顶到日志最前面：截图 / 复制只要前 40 行就够定位
+          echo "===== error 摘要（共 $(grep -cE 'error:' "$LOG" || true) 条）====="
+          grep -nE "error:" "$LOG" | head -40 || echo "（没有 error: 行，看下面的结尾 40 行）"
+          echo "===== 结尾 40 行 ====="
+          tail -40 "$LOG"
+          exit $STATUS
       - name: 打包未签名 IPA
         script: |
           set -e
@@ -62,4 +82,5 @@ workflows:
     artifacts:
       - build/ipa/*.ipa
       - build/Build/Products/Release-iphoneos/*.dSYM
-      - /tmp/xcodebuild_logs/*.log
+      - /tmp/xcodebuild.log
+      - /tmp/swift-test.log
