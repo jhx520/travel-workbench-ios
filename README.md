@@ -15,7 +15,7 @@ SwiftUI 写界面，数据仍然和网页版读写同一份 payload。
 app-dev/
 ├─ App/                     # SwiftUI 应用
 │  ├─ TravelApp.swift       # @main
-│  ├─ Info.plist            # ATS 放开明文（局域网 http）、竖屏
+│  ├─ Info.plist            # ATS 放开明文（局域网 http）、手机竖屏 / iPad 四方向
 │  ├─ Design/Theme.swift    # 设计 token，色值沿用 site/css/style.css
 │  ├─ GlassKit/Glass.swift  # 玻璃层：iOS 26 原生 / iOS 18 降级
 │  ├─ Assets.xcassets/      # AppIcon（网页版 favicon 重画）+ AppMark
@@ -30,8 +30,9 @@ app-dev/
 │     ├─ Trips/TripsView.swift    # 行程列表 / 卡 / 详情
 │     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细
 │     ├─ Trips/TripSheetView.swift   # 行程单导出（ImageRenderer → PNG）
-│     ├─ Spots/SpotsView.swift       # 规划：地点按天排布 + 当天内排序
-│     ├─ Spots/TripRouteSheet.swift  # 路线地图（MapKit，直线示意）
+│     ├─ Spots/SpotsView.swift       # 规划：地点按天排布 + 当天内排序（iPad 右栏常驻地图）
+│     ├─ Spots/TripRouteSheet.swift  # 路线页外壳 + TripRouteMap（地图本体，可嵌入）
+│     ├─ Spots/DrivingRoutes.swift   # MKDirections 驾车路径：串行 + 限速降级 + 缓存
 │     ├─ Budget/LedgerView.swift     # 记账流水 + 合计 + 支出结构
 │     ├─ Budget/BillSheets.swift     # 记一笔 + 结算方案
 │     ├─ Pack/PackView.swift         # 打包清单（分组勾选 + 底部输入）
@@ -81,12 +82,13 @@ app-dev/
 - [x] 本地快照：整份 payload + base 写进 Application Support，冷启动同步读盘；离线记的账杀了进程也在
 - [x] 恢复网络自动补推：进 App、切回前台、点「立即同步」三处补推；401 不再把人踢出已缓存的空间
 - [x] 规划页：地点按天排布（待规划沉底）、当天内拖拽排序、改名/改天/填坐标、左滑删除
-- [x] 路线地图：MapKit 每天一条折线 + 站点编号 + 直线合计里程（不是驾车路径，界面上写明了）
+- [x] 路线地图：MapKit + MKDirections 真实驾车路径（按天分色、站点编号、里程与耗时）；算不出的段退回虚线直线
+- [x] iPad：行程左右两栏、规划页右边常驻地图、四方向旋转、行程单预览限宽
 - [x] 行程单导出：离屏渲染成长图，对外版/内部版两套，走系统分享面板
 - [x] App 名「山外山」+ 图标按网页版 favicon 重画；登录页与启动页用同一个标记
 - [x] Dynamic Type：字体全部换成文本样式（固定字号不跟系统放大）；图标按钮补朗读标签
 
-没做：后台刷新与推送、把高德驾车路径接成 MKDirections、iPad 布局。
+没做：后台刷新与远程推送（免费账号没有 APNs）。
 
 ---
 
@@ -200,7 +202,7 @@ tab bar、浮动按钮、toolbar、sheet 顶栏才用玻璃；内容卡片是纯
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P1 | 骨架补完：空态、错误提示、服务器地址校验 | ✅ 登录页有「测试连接」，各页有引导式空态 |
-| P2 | 行程：新建/编辑、同行人与分组、地点规划、MapKit 路线 | ✅ 地点按天排布 + 当天排序 + 路线地图（直线示意，非驾车路径） |
+| P2 | 行程：新建/编辑、同行人与分组、地点规划、MapKit 路线 | ✅ 地点按天排布 + 当天排序 + MKDirections 驾车路径（直线兜底）；iPad 两栏 |
 | P3 | 记账：记一笔、按行程账单、结算页、打包清单 | ✅ 三块都可写，与网页版字段逐项对齐 |
 | P4 | 离线：本地快照、恢复网络补推 | 🚧 第一层已通（整份快照落盘 + 三处补推）；后台刷新与本地通知未做 |
 | P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签脚本 | ✅ 行程单双版本导出、字体改文本样式、图标按钮与状态有朗读标签、重签流程成文 |
@@ -247,16 +249,32 @@ App 原来只能读。这一版补上了写入路径，所有改动都是「先�
 跨天拖动故意没做：`List` 的 `onMove` 只在自己那一段里生效，硬做跨段手势要么脆弱、要么骗用户。改「第几天」放在编辑页的选择器里，一步到位。「当天内排序」则必须精确复刻 SwiftUI 的 `onMove` 语义 —— 那个 `move(fromOffsets:toOffset:)` 定义在 SwiftUI 里，而 `TravelKit` 不依赖 SwiftUI（Windows 上要能跑单测），所以自己实现了一份，`SpotsTests` 逐条对齐语义。
 
 
-### 地图为什么是直线，不是驾车路径
+### 地图为什么要「先算驾车、算不出才画直线」
 
-网页版用高德瓦片 + `/api/drive` 驾车规划。iOS 版没有照搬，两个原因都不涉审美：
+网页版用高德瓦片 + `/api/drive` 驾车规划。iOS 版不照搬瓦片（key 要跟着安装包发出去，境外还没数据），但**驾车路径本身是接上的**：`DrivingRoutes` 逐段调 `MKDirections`，拿到贴着道路走的 polyline、里程和耗时。
 
-1. 高德/腾讯/百度的瓦片要 key，塞进 App 就得跟着安装包发出去，还得在境外解释「为什么地图是空的」；
-2. 驾车路径是联网接口，飞机上、山里、境外没卡的时候恰恰最需要看地图。
+三个坑必须一起处理，少一个就会在真机上翻车：
 
-所以用系统地图 + 点与点之间的**直线**，界面上直接写「直线示意，非驾车路径」，并给直线合计里程。想要真实路线时接 `MKDirections` 是渐进增强，不影响现在能用。
+1. **限速**：Apple 对这个接口有速率上限，超了回 `MKError.loadingThrottled`。所以逐段串行、每段之间让 120ms、整体封顶 30 段；一旦被限速，剩下的段停止请求、直接按直线画，不再继续撞墙。
+2. **太短的段不请求**：同一条街上的两个点，算出来的路线还不如直线清楚（小于 30m 直接跳）。
+3. **失败不弹错**：用户要的是一条路线，不是「网络错误」对话框。境外、无路线、没网一律退回两点直线，并在图例里写「部分路段用直线代替」。
+
+**虚实就是准确度**：算出来的段画 4.5pt 实线，退回的段画 3pt 虚线。不用读文案就知道哪一截是估的。图例里另有「驾车 / 直线」切换，切到直线等于关掉驾车视角再看一眼全局方向。
 
 坐标不转换是对的：网页版存的是高德 POI 的 GCJ-02，国内 MapKit 底图与坐标同一口径，钉点不偏；出了境网页版拿到的是 WGS-84 一类值，同样对得上。
+
+### iPad 布局：哪里分栏，哪里不分
+
+只给「本来就有主从关系」的地方分栏，别的地方不硬凑。记账是一列流水、准备是一张勾选清单、「我的」是一页设置 —— 给它们加一条空的分栏只会让人多戳一下。
+
+- **行程**：`NavigationSplitView`，左栏行程卡、右栏详情。手机仍然是 `NavigationStack`，同一个列表用 `NavigationLink(value:)` 同时喂两边 —— 维护两套界面就等着两套 bug。
+- **规划**：左边按天排队、右边常驻地图（`TripRouteMap`），改一个地点右栏立刻重算。这也是把地图从 sheet 里拆成独立视图的原因：同一份地图逻辑只能有一处实现。
+
+两个容易被忽略的点：
+
+- 分栏只在 `horizontalSizeClass == .regular` 时开。iPad 的 Slide Over / 分屏被压窄时会自动退回单栏，不用手写宽度断点。
+- `TARGETED_DEVICE_FAMILY` 从 `"1"` 改成 `"1,2"`，`Info.plist` 补 `UISupportedInterfaceOrientations~ipad` 四方向；**不要**设 `UIRequiresFullScreen`，设了就直接失去分屏。
+- 行程单预览限宽 520pt：720pt 的纸面撑满 iPad 会大到一屏看不完整。
 
 ### 行程单为什么分两版
 

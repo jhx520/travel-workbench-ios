@@ -36,7 +36,7 @@ targets:
         PRODUCT_NAME: TravelApp
         INFOPLIST_FILE: App/Info.plist
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
-        TARGETED_DEVICE_FAMILY: "1"
+        TARGETED_DEVICE_FAMILY: "1,2"
         SUPPORTS_MACCATALYST: "NO"
         ENABLE_PREVIEWS: "YES"
       # 用 Xcode 26（iOS 26 SDK）构建时，把下面两行注释打开即可启用真·液态玻璃；

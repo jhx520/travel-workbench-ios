@@ -20,9 +20,13 @@ import TravelKit
 
 struct SpotsView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var scope = ""
   @State private var editing: SpotDraft?
   @State private var showingMap = false
+
+  /// iPad 上「排队」和「看路线」本来就该同时看见：左边排，右边立刻变
+  private var wide: Bool { sizeClass == .regular }
 
   /// 没选行程时默认第一趟（进行中 / 最近待出发的排在最前）
   private var tripId: String {
@@ -40,6 +44,20 @@ struct SpotsView: View {
   private var locatedCount: Int { spots.filter(\.located).count }
 
   var body: some View {
+    if wide {
+      HStack(spacing: 0) {
+        listScreen
+          .frame(width: 400)
+        Divider().overlay(Theme.line)
+        TripRouteMap(groups: groups)
+      }
+      .background(Theme.canvas)
+    } else {
+      listScreen
+    }
+  }
+
+  private var listScreen: some View {
     NavigationStack {
       List {
         Section {
@@ -87,14 +105,17 @@ struct SpotsView: View {
       .background(Theme.canvas)
       .navigationTitle("规划")
       .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          Button {
-            showingMap = true
-          } label: {
-            Image(systemName: "map")
+        /* 宽屏时地图就常驻在右栏，这个按钮会变成「再打开一遍同样的地图」 */
+        if !wide {
+          ToolbarItem(placement: .topBarLeading) {
+            Button {
+              showingMap = true
+            } label: {
+              Image(systemName: "map")
+            }
+            .disabled(spots.allSatisfy { !$0.located })
+            .accessibilityLabel("看路线地图")
           }
-          .disabled(spots.allSatisfy { !$0.located })
-          .accessibilityLabel("看路线地图")
         }
         if !spots.isEmpty {
           ToolbarItem(placement: .topBarTrailing) { EditButton() }

@@ -33,6 +33,15 @@
   <array>
     <string>UIInterfaceOrientationPortrait</string>
   </array>
+  <!-- iPad 四个方向都放开：分屏 / 横放看地图是这版的主要用法，
+       所以也**不要**设 UIRequiresFullScreen（设了就不进 Split View 了）。 -->
+  <key>UISupportedInterfaceOrientations~ipad</key>
+  <array>
+    <string>UIInterfaceOrientationPortrait</string>
+    <string>UIInterfaceOrientationPortraitUpsideDown</string>
+    <string>UIInterfaceOrientationLandscapeLeft</string>
+    <string>UIInterfaceOrientationLandscapeRight</string>
+  </array>
   <key>UIUserInterfaceStyle</key>
   <string>Automatic</string>
   <!-- 局域网里常是 http://192.168.x.x:3063，自签自用需要放开明文；

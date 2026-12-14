@@ -98,6 +98,8 @@ struct TripSheetExportSheet: View {
         }
         .padding(.horizontal, Theme.Space.page)
         .padding(.top, 12)
+        /* iPad 上 Sheet 有一千多点宽，预览图撑满会大到看不到整页 */
+        .frame(maxWidth: 520)
       }
       .scrollContentBackground(.hidden)
       .background(Theme.canvas)
@@ -127,6 +129,7 @@ struct TripSheetExportSheet: View {
         }
         .padding(.horizontal, Theme.Space.page)
         .padding(.vertical, 10)
+        .frame(maxWidth: 520)
       }
     }
     .background(.ultraThinMaterial)

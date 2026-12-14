@@ -4,55 +4,94 @@ import SwiftUI
 import TravelKit
 
 /* ============================================================
- * TripRouteSheet —— 行程规划的地图（MapKit）
+ * 路线地图（MapKit + MKDirections）
  *
- * 网页版用的是高德瓦片 + 驾车路径规划（`/api/drive`）。iOS 侧不复制那条链路：
- *   · 高德/腾讯/百度的瓦片都要 key，塞进 App 就得跟着包发出去；
- *   · 驾车路径是联网接口，境外基本没有数据 —— 而这正是最需要看地图的时候。
- * 所以这里用系统地图 + **点与点之间的直线**，并在界面上直说「直线示意」。
- * 想要真实驾车路线的，后面接 MKDirections 是渐进增强，不影响现在能用。
+ * 网页版用的是高德瓦片 + 驾车路径规划（`/api/drive`）。iOS 侧分两层：
+ *   1. 底图用系统地图。高德/腾讯/百度的瓦片都要 key，塞进 App 就得跟着包发出去。
+ *   2. 路径优先用 MKDirections 算真实驾车路线（`DrivingRoutes`）；
+ *      算不出来（境外无数据、没网、被限速、两点太近）就退回两点之间的直线。
+ *      界面必须让人一眼看出哪一段是估的 —— 所以直线画成虚线。
  *
  * 坐标来源是网页版从高德 POI 拿到的 GCJ-02。在国内，MapKit 的底图与坐标
  * 也是 GCJ-02 口径，钉点不会偏；出了境网页版拿到的就是 WGS-84 一类的值，
  * 同样对得上。这一点没做坐标转换，是对的。
+ *
+ * 拆成 `TripRouteMap`（纯地图）+ `TripRouteSheet`（外壳）是因为 iPad 上
+ * 规划页要把地图常驻在右栏 —— 同一份地图逻辑只能有一处实现。
  * ============================================================ */
+
+/// 画线的两种口径：驾车（能算的段走 MKDirections）／全直线
+private enum RouteMode: Hashable {
+  case driving
+  case straight
+}
+
+/* ---------- 外壳：iPhone 上从「规划」弹出来的整页 ---------- */
 
 struct TripRouteSheet: View {
   let tripName: String
-  /// 按天分好组的地点（含「待规划」）
   let groups: [SpotGroup]
 
   @Environment(\.dismiss) private var dismiss
-  @State private var camera: MapCameraPosition = .automatic
 
   var body: some View {
     NavigationStack {
-      Group {
-        if stops.isEmpty {
-          emptyState
-        } else {
-          map
+      TripRouteMap(groups: groups)
+        .navigationTitle(tripName.isEmpty ? "路线" : tripName)
+        .navigationBarTitleDisplayMode(.inline)
+        .toolbar {
+          ToolbarItem(placement: .confirmationAction) {
+            Button("完成") { dismiss() }
+          }
         }
-      }
-      .navigationTitle(tripName.isEmpty ? "路线" : tripName)
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .confirmationAction) {
-          Button("完成") { dismiss() }
-        }
-      }
     }
   }
+}
 
-  /* ---------- 地图 ---------- */
+/* ---------- 地图本体 ---------- */
+
+struct TripRouteMap: View {
+  /// 按天分好组的地点（含「待规划」）
+  let groups: [SpotGroup]
+
+  @State private var camera: MapCameraPosition = .automatic
+  @State private var mode: RouteMode = .driving
+  @State private var router = DrivingRoutes()
+
+  var body: some View {
+    Group {
+      if stops.isEmpty {
+        emptyState
+      } else {
+        map
+      }
+    }
+    /* 地点增删改之后重新取景、重新算路线；
+       坐标没变时 DrivingRoutes 自己会命中缓存，不会白打接口 */
+    .task(id: signature) {
+      guard !stops.isEmpty else { return }
+      fit()
+      router.load(legs)
+    }
+    .onDisappear { router.cancel() }
+  }
 
   private var map: some View {
     Map(position: $camera) {
-      /* 每天一条折线：一天一段，颜色区分，不连成一条「跨天」的假路线。
-         少于两个点的天画不出线（一个点没有段），只留在图例里。 */
-      ForEach(dayPaths.filter { $0.coordinates.count > 1 }) { path in
-        MapPolyline(coordinates: path.coordinates)
-          .stroke(path.color, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round))
+      /* 一段一条线，不按天合并成一条：合并后中间只要有一段退回直线，
+         整条线的虚实就无法区分了。颜色按天分，段与段同色衔接看不出接缝。 */
+      ForEach(segments) { segment in
+        MapPolyline(coordinates: segment.coordinates)
+          .stroke(
+            segment.color,
+            style: StrokeStyle(
+              lineWidth: segment.driving ? 4.5 : 3,
+              lineCap: .round,
+              lineJoin: .round,
+              /* 直线是估的，画成虚线；虚实就是「这段准不准」的图例 */
+              dash: segment.driving ? [] : [7, 6]
+            )
+          )
       }
 
       ForEach(stops) { stop in
@@ -73,7 +112,6 @@ struct TripRouteSheet: View {
     }
     .mapStyle(.standard(elevation: .flat))
     .safeAreaInset(edge: .bottom) { legend }
-    .task { fit() }
   }
 
   private var emptyState: some View {
@@ -103,15 +141,33 @@ struct TripRouteSheet: View {
           .font(Theme.Font.caption.weight(.semibold))
           .foregroundStyle(Theme.ink)
 
-        if totalKm > 0 {
-          Text("直线合计 \(String(format: "%.1f", totalKm)) km")
+        if distanceKm > 0 {
+          Text(distanceLabel)
             .font(Theme.Font.tiny)
             .foregroundStyle(Theme.muted)
         }
-        Spacer()
-        Text("直线示意，非驾车路径")
+
+        Spacer(minLength: 8)
+
+        Picker("路径方式", selection: $mode) {
+          Text("驾车").tag(RouteMode.driving)
+          Text("直线").tag(RouteMode.straight)
+        }
+        .pickerStyle(.segmented)
+        .frame(width: 118)
+        .accessibilityLabel("路径方式")
+      }
+
+      HStack(spacing: 6) {
+        if mode == .driving && router.loading {
+          ProgressView()
+            .controlSize(.mini)
+        }
+        Text(noteText)
           .font(Theme.Font.tiny)
           .foregroundStyle(Theme.faint)
+          .lineLimit(2)
+        Spacer(minLength: 0)
       }
 
       ScrollView(.horizontal, showsIndicators: false) {
@@ -126,6 +182,7 @@ struct TripRouteSheet: View {
           }
         }
       }
+      .accessibilityHidden(true)
     }
     .padding(.horizontal, 14)
     .padding(.vertical, 10)
@@ -136,6 +193,22 @@ struct TripRouteSheet: View {
     )
     .padding(.horizontal, Theme.Space.page)
     .padding(.bottom, 8)
+  }
+
+  /// 一句话说清「这些线是什么」。绝不能让虚线被当成真实路线。
+  private var noteText: String {
+    if mode == .straight {
+      return "直线示意，非驾车路径"
+    }
+    if router.loading {
+      return router.note.isEmpty ? "正在按 Apple 地图计算驾车路径…" : router.note
+    }
+    if router.paths.isEmpty {
+      return router.note.isEmpty
+        ? "直线示意（未能算出驾车路径）"
+        : "直线示意（\(router.note)）"
+    }
+    return router.note.isEmpty ? "驾车路径 · Apple 地图" : router.note
   }
 
   /* ---------- 派生 ---------- */
@@ -159,6 +232,41 @@ struct TripRouteSheet: View {
     return out
   }
 
+  /// 相邻两站算一段。跨天不连 —— 一天结束到第二天的第一站之间不存在「驾车」这件事。
+  private var legs: [DrivingRoutes.Leg] {
+    var out: [DrivingRoutes.Leg] = []
+    let byDay = Dictionary(grouping: stops, by: \.day)
+    /* 用 groups 的顺序而不是字典顺序，段 id 才稳定（id 变了缓存就失效） */
+    for group in groups {
+      let points = (byDay[group.day] ?? []).map(\.coordinate)
+      guard points.count > 1 else { continue }
+      for i in 1..<points.count {
+        out.append(DrivingRoutes.Leg(
+          id: "\(group.day)-\(i - 1)-\(i)",
+          day: group.day,
+          from: points[i - 1],
+          to: points[i]
+        ))
+      }
+    }
+    return out
+  }
+
+  private var segments: [RouteSegment] {
+    legs.map { leg in
+      let path = mode == .driving ? router.paths[leg.id] : nil
+      return RouteSegment(
+        id: leg.id,
+        day: leg.day,
+        coordinates: (path?.coordinates.count ?? 0) > 1
+          ? (path?.coordinates ?? [])
+          : [leg.from, leg.to],
+        driving: path != nil,
+        color: dayColor(leg.day)
+      )
+    }
+  }
+
   private var dayPaths: [RouteDayPath] {
     groups.map { group in
       let points = stops.filter { $0.day == group.day }.map(\.coordinate)
@@ -172,18 +280,53 @@ struct TripRouteSheet: View {
     }
   }
 
-  private var totalKm: Double {
+  /// 走驾车路径的段用路线里程（比直线长，但那是真实要开的距离），
+  /// 退回直线的段用直线距离。混着算至少不会少报。
+  private var distanceKm: Double {
     var meters = 0.0
-    for path in dayPaths where path.coordinates.count > 1 {
-      for i in 1..<path.coordinates.count {
-        let a = CLLocation(latitude: path.coordinates[i - 1].latitude,
-                           longitude: path.coordinates[i - 1].longitude)
-        let b = CLLocation(latitude: path.coordinates[i].latitude,
-                           longitude: path.coordinates[i].longitude)
-        meters += a.distance(from: b)
+    for leg in legs {
+      if mode == .driving, let path = router.paths[leg.id] {
+        meters += path.meters
+      } else {
+        meters += straightMeters(leg)
       }
     }
     return meters / 1000
+  }
+
+  private var drivingSeconds: Double {
+    var seconds = 0.0
+    var driving = false
+    for leg in legs {
+      guard mode == .driving, let path = router.paths[leg.id] else { continue }
+      seconds += path.seconds
+      driving = true
+    }
+    /* 一段都没算出来时不显示「0 分钟」那种假数 */
+    return driving ? seconds : 0
+  }
+
+  private var distanceLabel: String {
+    let km = String(format: "%.1f", distanceKm)
+    if drivingSeconds > 0 {
+      let minutes = max(1, Int((drivingSeconds / 60).rounded()))
+      return "驾车 \(km) km · 约 \(minutes) 分钟"
+    }
+    return mode == .driving ? "合计 \(km) km" : "直线合计 \(km) km"
+  }
+
+  /// 地点变了就得重算：`.task(id:)` 认这个签名
+  private var signature: String {
+    stops.map { stop in
+      "\(stop.id)@\(String(format: "%.5f", stop.coordinate.latitude)),"
+        + "\(String(format: "%.5f", stop.coordinate.longitude))"
+    }.joined(separator: ";")
+  }
+
+  private func straightMeters(_ leg: DrivingRoutes.Leg) -> Double {
+    let a = CLLocation(latitude: leg.from.latitude, longitude: leg.from.longitude)
+    let b = CLLocation(latitude: leg.to.latitude, longitude: leg.to.longitude)
+    return a.distance(from: b)
   }
 
   /// 把相机框到所有点上；只有一个点时给一个够小的 span，否则会缩到整个半球
@@ -200,9 +343,10 @@ struct TripRouteSheet: View {
       latitude: (minLat + maxLat) / 2,
       longitude: (minLng + maxLng) / 2
     )
+    /* 驾车路线会绕出点集的多边形之外，span 多留一点边，免得绕路的那截贴边被切掉 */
     let span = MKCoordinateSpan(
-      latitudeDelta: max(0.02, (maxLat - minLat) * 1.5),
-      longitudeDelta: max(0.02, (maxLng - minLng) * 1.5)
+      latitudeDelta: max(0.02, (maxLat - minLat) * 1.8),
+      longitudeDelta: max(0.02, (maxLng - minLng) * 1.8)
     )
     camera = .region(MKCoordinateRegion(center: center, span: span))
   }
@@ -218,6 +362,14 @@ private struct RouteStop: Identifiable {
   let coordinate: CLLocationCoordinate2D
 
   var dayLabel: String { day == SpotPlan.unplanned ? "待规划" : "第 \(day) 天" }
+}
+
+private struct RouteSegment: Identifiable {
+  let id: String
+  let day: Int
+  let coordinates: [CLLocationCoordinate2D]
+  let driving: Bool
+  let color: Color
 }
 
 private struct RouteDayPath: Identifiable {

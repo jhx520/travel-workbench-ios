@@ -3,51 +3,135 @@ import TravelKit
 
 struct TripsView: View {
   @Environment(AppModel.self) private var model
+  @Environment(\.horizontalSizeClass) private var sizeClass
   @State private var creating = false
+  /// 只在分栏模式用得上：哪一趟被点开了。手机上走的是导航栈，不需要它。
+  @State private var selection: String?
+
+  /// iPad（regular 宽）才分两栏：左边行程卡，右边详情。
+  /// 手机上仍然是原来的单栏栈 —— 分屏/Slide Over 被压成 compact 时也自动退回单栏。
+  private var wide: Bool { sizeClass == .regular }
 
   var body: some View {
-    NavigationStack {
-      ScrollView {
-        LazyVStack(spacing: 14) {
-          if model.trips.isEmpty {
-            emptyState
-          } else {
-            ForEach(model.trips) { trip in
-              NavigationLink {
-                TripDetailView(trip: trip)
-              } label: {
-                TripCard(trip: trip, spentCents: model.settlement(for: trip).totalCents)
-              }
-              .buttonStyle(.plain)
-            }
-          }
+    if wide { split } else { stack }
+  }
+
+  /* ---------- 两栏（iPad） ---------- */
+
+  /// 选中哪一趟由「状态」说了算，不押注 value 型链接在分栏里的路由行为：
+  /// 分栏的选中本来就只是一次状态变化，写成状态就不会出现「点了没反应」。
+  private var split: some View {
+    NavigationSplitView {
+      list
+        .navigationSplitViewColumnWidth(min: 300, ideal: 360, max: 440)
+    } detail: {
+      NavigationStack {
+        if let selection, let trip = model.trip(withId: selection) {
+          TripDetailView(trip: trip)
+        } else {
+          detailPlaceholder
         }
-        .padding(.horizontal, Theme.Space.page)
-        .padding(.top, 6)
-        .padding(.bottom, 24)
-      }
-      .background(Theme.canvas)
-      .navigationTitle("我的行程")
-      .toolbar {
-        ToolbarItem(placement: .topBarLeading) {
-          syncBadge
-        }
-        ToolbarItem(placement: .topBarTrailing) {
-          Button {
-            creating = true
-          } label: {
-            Image(systemName: "plus")
-          }
-          .accessibilityLabel("新建行程")
-        }
-      }
-      .refreshable {
-        do { try await model.refresh() } catch { }
-      }
-      .sheet(isPresented: $creating) {
-        TripEditorView(editing: nil)
       }
     }
+    .navigationSplitViewStyle(.balanced)
+  }
+
+  /* ---------- 单栏（iPhone） ---------- */
+
+  private var stack: some View {
+    NavigationStack {
+      list
+        .navigationDestination(for: String.self) { tripId in
+          tripPage(tripId)
+        }
+    }
+  }
+
+  /* ---------- 列表（两边共用一份） ---------- */
+
+  private var list: some View {
+    ScrollView {
+      LazyVStack(spacing: 14) {
+        if model.trips.isEmpty {
+          emptyState
+        } else {
+          ForEach(model.trips) { trip in
+            row(trip)
+          }
+        }
+      }
+      .padding(.horizontal, Theme.Space.page)
+      .padding(.top, 6)
+      .padding(.bottom, 24)
+    }
+    .background(Theme.canvas)
+    .navigationTitle("我的行程")
+    .toolbar {
+      ToolbarItem(placement: .topBarLeading) {
+        syncBadge
+      }
+      ToolbarItem(placement: .topBarTrailing) {
+        Button {
+          creating = true
+        } label: {
+          Image(systemName: "plus")
+        }
+        .accessibilityLabel("新建行程")
+      }
+    }
+    .refreshable {
+      do { try await model.refresh() } catch { }
+    }
+    .sheet(isPresented: $creating) {
+      TripEditorView(editing: nil)
+    }
+  }
+
+  /// 卡片只有一份：手机上推一页，iPad 上只换右栏
+  @ViewBuilder
+  private func row(_ trip: TripView) -> some View {
+    let card = TripCard(trip: trip, spentCents: model.settlement(for: trip).totalCents)
+
+    if wide {
+      Button {
+        selection = trip.id
+      } label: {
+        card.overlay(
+          RoundedRectangle(cornerRadius: Theme.Radius.card, style: .continuous)
+            .strokeBorder(Theme.accentFill, lineWidth: 1.6)
+            .opacity(selection == trip.id ? 1 : 0)
+        )
+      }
+      .buttonStyle(.plain)
+      .accessibilityAddTraits(selection == trip.id ? [.isSelected] : [])
+    } else {
+      NavigationLink(value: trip.id) {
+        card
+      }
+      .buttonStyle(.plain)
+    }
+  }
+
+  @ViewBuilder
+  private func tripPage(_ tripId: String) -> some View {
+    if let trip = model.trip(withId: tripId) {
+      TripDetailView(trip: trip)
+    } else {
+      ContentUnavailableView(
+        "这趟行程不见了",
+        systemImage: "suitcase",
+        description: Text("它可能已经在这台设备上、或者网页版里被删掉了。")
+      )
+    }
+  }
+
+  private var detailPlaceholder: some View {
+    ContentUnavailableView {
+      Label("选一趟行程", systemImage: "suitcase.rolling")
+    } description: {
+      Text("左边点开任意一趟，概览、结算和行程单都在右边。")
+    }
+    .background(Theme.canvas)
   }
 
   private var syncBadge: some View {
@@ -234,6 +318,8 @@ struct TripDetailView: View {
       }
       .padding(.horizontal, Theme.Space.page)
       .padding(.vertical, 12)
+      /* iPad 右栏有一千点宽时，卡片横着铺满会很难读 */
+      .frame(maxWidth: 760)
     }
     .background(Theme.canvas)
     .navigationTitle(trip.name.isEmpty ? "行程" : trip.name)
