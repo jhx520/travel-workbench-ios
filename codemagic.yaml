@@ -4,6 +4,10 @@
 #   · 只做编译 + 打包 Payload，不碰证书，所以不需要开发者账号；
 #   · 装到手机靠 Windows 侧的 Sideloadly / AltStore 用免费 Apple ID 签。
 # 注意：免费签名的证书 7 天过期，出门前记得重签（见 README）。
+#
+# 每个步骤都 ignore_failure: true，最后一步统一判定成败。
+# 理由：单测挂了就没必要跳过编译 —— 一次构建同时拿到「单测报什么」和「编译报什么」，
+# 省掉一轮十分钟的等待。整条流水线是否成功，由最后那个「汇总」步骤决定。
 
 workflows:
   ios-unsigned:
@@ -28,6 +32,7 @@ workflows:
           source: true
     scripts:
       - name: 跑核心逻辑单测
+        ignore_failure: true
         script: |
           cd "$CM_BUILD_DIR/TravelKit"
           LOG=/tmp/swift-test.log
@@ -37,18 +42,24 @@ workflows:
           set -e
           echo "===== 单测 error 摘要 ====="
           grep -nE "error:" "$LOG" | head -40 || true
-          echo "===== 单测结尾 20 行 ====="
-          tail -20 "$LOG"
-          exit $STATUS
+          echo "===== 单测失败用例 ====="
+          grep -nE "error:.*XCTAssert|failed" "$LOG" | head -20 || true
+          echo "===== 单测结尾 25 行 ====="
+          tail -25 "$LOG"
+          echo "TEST=$STATUS" >> /tmp/step-status.txt
       - name: 生成 Xcode 工程
+        ignore_failure: true
         script: |
-          set -e
+          set +e
           brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
           cd "$CM_BUILD_DIR"
           xcodegen generate --spec project.yml
-          echo "--- 生成的 scheme / target ---"
-          ls -d *.xcodeproj
+          STATUS=$?
+          set -e
+          ls -d *.xcodeproj || true
+          echo "XCODEGEN=$STATUS" >> /tmp/step-status.txt
       - name: 编译（不签名）
+        ignore_failure: true
         script: |
           cd "$CM_BUILD_DIR"
           LOG=/tmp/xcodebuild.log
@@ -71,17 +82,36 @@ workflows:
           grep -nE "error:" "$LOG" | head -40 || echo "（没有 error: 行，看下面的结尾 40 行）"
           echo "===== 结尾 40 行 ====="
           tail -40 "$LOG"
-          exit $STATUS
+          echo "BUILD=$STATUS" >> /tmp/step-status.txt
       - name: 打包未签名 IPA
+        ignore_failure: true
         script: |
-          set -e
+          set +e
           cd "$CM_BUILD_DIR"
           rm -rf build/ipa
           mkdir -p build/ipa/Payload
           cp -R build/Build/Products/Release-iphoneos/TravelApp.app build/ipa/Payload/
           cd build/ipa
           zip -qry TravelApp-unsigned.ipa Payload
-          echo "IPA 大小：$(du -h TravelApp-unsigned.ipa | cut -f1)"
+          STATUS=$?
+          set -e
+          if [ -f TravelApp-unsigned.ipa ]; then
+            echo "IPA 大小：$(du -h TravelApp-unsigned.ipa | cut -f1)"
+          fi
+          echo "IPA=$STATUS" >> /tmp/step-status.txt
+      - name: 汇总（任一环节失败则整条失败）
+        script: |
+          if [ ! -f /tmp/step-status.txt ]; then
+            echo "❌ 没有任何步骤跑完，连状态文件都没生成 —— 看第一步的日志"
+            exit 1
+          fi
+          echo "===== 各环节退出码 ====="
+          cat /tmp/step-status.txt
+          if grep -qvE "=0$" /tmp/step-status.txt; then
+            echo "❌ 有环节失败，见上面各步骤的日志"
+            exit 1
+          fi
+          echo "✅ 单测、编译、打包全部通过"
     artifacts:
       - build/ipa/*.ipa
       - build/Build/Products/Release-iphoneos/*.dSYM
