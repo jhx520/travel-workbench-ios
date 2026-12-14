@@ -1,0 +1,23 @@
+# XcodeGen / Xcode 产物
+*.xcodeproj
+*.xcworkspace
+build/
+DerivedData/
+.build/
+.swiftpm/
+Package.resolved
+
+# 构建与截图
+*.ipa
+*.dSYM
+*.log
+.shots/
+
+# 本机杂项
+.DS_Store
+Thumbs.db
+.env
+.env.local
+
+# 本机 agent 记忆，不进仓库
+.workbuddy/

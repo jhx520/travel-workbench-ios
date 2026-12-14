@@ -1,0 +1,3 @@
+# 跨平台（Windows 开发 / macOS 构建）统一用 LF
+* text=auto eol=lf
+*.png binary

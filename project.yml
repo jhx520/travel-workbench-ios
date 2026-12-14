@@ -1,0 +1,56 @@
+name: TravelApp
+options:
+  bundleIdPrefix: com.travel
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  groupSortPosition: top
+
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    # 没有开发者账号也要能出包：签名一律交给后面手动那步
+    CODE_SIGN_IDENTITY: ""
+    CODE_SIGNING_REQUIRED: "NO"
+    CODE_SIGNING_ALLOWED: "NO"
+
+packages:
+  TravelKit:
+    path: TravelKit
+
+targets:
+  TravelApp:
+    type: application
+    platform: iOS
+    sources:
+      - path: App
+        excludes:
+          - "Info.plist"
+    dependencies:
+      - package: TravelKit
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.travel.workbench
+        INFOPLIST_FILE: App/Info.plist
+        TARGETED_DEVICE_FAMILY: "1"
+        SUPPORTS_MACCATALYST: "NO"
+        ENABLE_PREVIEWS: "YES"
+      # 用 Xcode 26（iOS 26 SDK）构建时，把下面两行注释打开即可启用真·液态玻璃；
+      # 代码里的 #if LIQUID_GLASS 会自动切到 .glassEffect。
+      # configs:
+      #   Release:
+      #     OTHER_SWIFT_FLAGS: "$(inherited) -DLIQUID_GLASS"
+      #   Debug:
+      #     OTHER_SWIFT_FLAGS: "$(inherited) -DLIQUID_GLASS"
+
+schemes:
+  TravelApp:
+    build:
+      targets:
+        TravelApp: all
+    run:
+      config: Debug
+    archive:
+      config: Release

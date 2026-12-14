@@ -1,0 +1,65 @@
+# Codemagic 流水线：没有 Mac 也能出包
+#
+# 产出的是「未签名 IPA」：
+#   · 只做编译 + 打包 Payload，不碰证书，所以不需要开发者账号；
+#   · 装到手机靠 Windows 侧的 Sideloadly / AltStore 用免费 Apple ID 签。
+# 注意：免费签名的证书 7 天过期，出门前记得重签（见 README）。
+
+workflows:
+  ios-unsigned:
+    name: iOS · 未签名 IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 60
+    environment:
+      # 需要真·液态玻璃（.glassEffect）时改成 26 系列；
+      # 构建 iOS 18 也能用 Xcode 26，只是 LIQUID_GLASS 开关不开。
+      xcode: latest
+      vars:
+        SCHEME: TravelApp
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+    scripts:
+      - name: 跑核心逻辑单测
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR/TravelKit"
+          swift test
+      - name: 生成 Xcode 工程
+        script: |
+          set -e
+          brew list xcodegen >/dev/null 2>&1 || brew install xcodegen
+          cd "$CM_BUILD_DIR"
+          xcodegen generate --spec project.yml
+      - name: 编译（不签名）
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          xcodebuild \
+            -project TravelApp.xcodeproj \
+            -scheme "$SCHEME" \
+            -configuration Release \
+            -sdk iphoneos \
+            -derivedDataPath build \
+            -destination 'generic/platform=iOS' \
+            CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY=""
+      - name: 打包未签名 IPA
+        script: |
+          set -e
+          cd "$CM_BUILD_DIR"
+          rm -rf build/ipa
+          mkdir -p build/ipa/Payload
+          cp -R build/Build/Products/Release-iphoneos/TravelApp.app build/ipa/Payload/
+          cd build/ipa
+          zip -qry TravelApp-unsigned.ipa Payload
+          echo "IPA 大小：$(du -h TravelApp-unsigned.ipa | cut -f1)"
+    artifacts:
+      - build/ipa/*.ipa
+      - build/Build/Products/Release-iphoneos/*.dSYM
+      - /tmp/xcodebuild_logs/*.log
