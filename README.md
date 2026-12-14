@@ -1,4 +1,4 @@
-# 旅行工作台 · iOS 原生版
+# 山外山 · iOS 原生版
 
 把 `D:/WorkBuddy/travel` 那个网页版工作台做成一台真正装在 iPhone 上的原生 App：
 SwiftUI 写界面，数据仍然和网页版读写同一份 payload。
@@ -51,7 +51,10 @@ app-dev/
 │  │  └─ PayloadMerge.swift # 三方合并（409 之后用）
 │  └─ Tests/TravelKitTests/ # 写入 / 落盘 / 合并 / 结算 / 币种
 ├─ project.yml              # XcodeGen 工程描述（不手写 .pbxproj）
-└─ codemagic.yaml           # 云构建：出未签名 IPA
+├─ codemagic.yaml           # 云构建：出未签名 IPA
+└─ scripts/
+   ├─ push.sh               # 推送重试（SSH 443）
+   └─ make_icon.py          # 按 favicon.svg 重画 AppIcon（1024）+ AppMark
 ```
 
 `.xcodeproj` 是生成物，不进版本库。

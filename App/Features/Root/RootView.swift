@@ -25,10 +25,12 @@ struct SplashView: View {
     ZStack {
       Theme.canvas.ignoresSafeArea()
       VStack(spacing: 14) {
-        Image(systemName: "airplane.departure")
-          .font(.system(size: 38, weight: .semibold))
-          .foregroundStyle(Theme.accentFill)
-        Text("旅行工作台")
+        Image("AppMark")
+          .resizable()
+          .interpolation(.high)
+          .frame(width: 56, height: 56)
+          .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        Text("山外山")
           .font(Theme.Font.title)
           .foregroundStyle(Theme.ink)
       }

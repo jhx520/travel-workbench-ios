@@ -102,22 +102,19 @@ struct LoginView: View {
 
   private var header: some View {
     VStack(spacing: 12) {
-      RoundedRectangle(cornerRadius: 20, style: .continuous)
-        .fill(
-          LinearGradient(
-            colors: [Theme.accentFill, Color(hex: 0x74ABFF)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
-        )
+      /* 用网页版同一个标记：用户在桌面和 App 里看到的是同一个东西，
+         不必再解释「这两个是同一个服务」 */
+      Image("AppMark")
+        .resizable()
+        .interpolation(.high)
         .frame(width: 64, height: 64)
+        .clipShape(RoundedRectangle(cornerRadius: 15, style: .continuous))
         .overlay(
-          Image(systemName: "airplane.departure")
-            .font(.system(size: 26, weight: .semibold))
-            .foregroundStyle(.white)
+          RoundedRectangle(cornerRadius: 15, style: .continuous)
+            .strokeBorder(Theme.line, lineWidth: 0.8)
         )
 
-      Text("旅行工作台")
+      Text("山外山")
         .font(Theme.Font.bigTitle)
         .foregroundStyle(Theme.ink)
       Text("行程 · 记账 · 清单，一处改处处同步")
