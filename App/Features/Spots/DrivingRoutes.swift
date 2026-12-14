@@ -43,8 +43,10 @@ final class DrivingRoutes {
 
   /// 一次最多算这么多段：再多就是在拿用户的电和 Apple 的额度开玩笑
   static let maxLegs = 30
-  /// 两段之间让一下，别把自己撞进 rate limit
-  private static let pacing: UInt64 = 120_000_000
+  /// 两段之间让一下，别把自己撞进 rate limit。
+  /// 120ms 太乐观了（一分钟五百次），按半秒级走：一段一秒不到，结果是一段段
+  /// 画上来的，用户看到的是「线在长出来」，不是干等。
+  private static let pacing: UInt64 = 350_000_000
   /// 近到这个程度的两点不值得走一次路径规划
   private static let minLegMeters: CLLocationDistance = 30
 
