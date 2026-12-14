@@ -22,6 +22,7 @@ struct SpotsView: View {
   @Environment(AppModel.self) private var model
   @State private var scope = ""
   @State private var editing: SpotDraft?
+  @State private var showingMap = false
 
   /// 没选行程时默认第一趟（进行中 / 最近待出发的排在最前）
   private var tripId: String {
@@ -86,6 +87,15 @@ struct SpotsView: View {
       .background(Theme.canvas)
       .navigationTitle("规划")
       .toolbar {
+        ToolbarItem(placement: .topBarLeading) {
+          Button {
+            showingMap = true
+          } label: {
+            Image(systemName: "map")
+          }
+          .disabled(spots.allSatisfy { !$0.located })
+          .accessibilityLabel("看路线地图")
+        }
         if !spots.isEmpty {
           ToolbarItem(placement: .topBarTrailing) { EditButton() }
         }
@@ -96,10 +106,14 @@ struct SpotsView: View {
             Image(systemName: "plus")
           }
           .disabled(tripId.isEmpty)
+          .accessibilityLabel("加一个地点")
         }
       }
       .refreshable {
         do { try await model.refresh() } catch { }
+      }
+      .sheet(isPresented: $showingMap) {
+        TripRouteSheet(tripName: trip?.name ?? "", groups: groups)
       }
       .sheet(item: $editing) { draft in
         SpotEditorSheet(
@@ -151,10 +165,19 @@ struct SpotsView: View {
         Image(systemName: spot.located ? "mappin.circle.fill" : "mappin.slash")
           .font(.system(size: 13))
           .foregroundStyle(spot.located ? Theme.accentFill : Theme.faint)
+          .accessibilityHidden(true)
       }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    /* 序号 + 名字 + 城市 + 有没有坐标，是这张卡的全部信息；
+       逐个子元素读一遍会很啰嗦，合成一句 */
+    .accessibilityLabel(
+      "第 \(entry.index) 站 \(spot.name)"
+      + (spot.subtitle.isEmpty ? "" : "，\(spot.subtitle)")
+      + (spot.located ? "" : "，待定位")
+    )
+    .accessibilityHint("轻点编辑这个地点")
     .listRowBackground(Theme.card)
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       Button(role: .destructive) {

@@ -121,6 +121,7 @@ struct PackView: View {
         Image(systemName: item.done ? "checkmark.circle.fill" : "circle")
           .font(.system(size: 19))
           .foregroundStyle(item.done ? Theme.accentFill : Theme.faint)
+          .accessibilityHidden(true)
 
         Text(item.name)
           .font(Theme.Font.body)
@@ -133,10 +134,15 @@ struct PackView: View {
         Circle()
           .fill(Color(hexString: PackCategory.colorHex(item.cat)))
           .frame(width: 7, height: 7)
+          .accessibilityHidden(true)
       }
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    /* 勾选状态是这一行的全部信息，VoiceOver 光读名字听不出来；
+       说成「已打包 / 还没打包」比读一遍图标名有用 */
+    .accessibilityLabel(item.done ? "已打包：\(item.name)" : "还没打包：\(item.name)")
+    .accessibilityHint("轻点切换是否已打包")
     .listRowBackground(Theme.card)
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       Button(role: .destructive) {
@@ -263,6 +269,7 @@ struct PackView: View {
                         ? Theme.faint : Theme.accentFill, in: Circle())
         }
         .buttonStyle(.plain)
+        .accessibilityLabel("加入清单")
         .disabled(draft.trimmingCharacters(in: .whitespaces).isEmpty)
       }
     }

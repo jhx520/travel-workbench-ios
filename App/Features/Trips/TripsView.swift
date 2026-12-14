@@ -208,6 +208,7 @@ struct TripDetailView: View {
 
   @State private var editing = false
   @State private var confirmingDelete = false
+  @State private var exporting = false
 
   init(trip: TripView) {
     self.initial = trip
@@ -241,6 +242,11 @@ struct TripDetailView: View {
       ToolbarItem(placement: .topBarTrailing) {
         Menu {
           Button {
+            exporting = true
+          } label: {
+            Label("行程单", systemImage: "doc.richtext")
+          }
+          Button {
             editing = true
           } label: {
             Label("编辑行程", systemImage: "pencil")
@@ -253,7 +259,11 @@ struct TripDetailView: View {
         } label: {
           Image(systemName: "ellipsis.circle")
         }
+        .accessibilityLabel("更多操作")
       }
+    }
+    .sheet(isPresented: $exporting) {
+      TripSheetExportSheet(tripId: tripId)
     }
     .sheet(isPresented: $editing) {
       TripEditorView(editing: trip)

@@ -105,6 +105,7 @@ struct TripEditorView: View {
                 }
                 Spacer()
                 Image(systemName: "chevron.right")
+                  .accessibilityHidden(true)
                   .font(.system(size: 11, weight: .semibold))
                   .foregroundStyle(Theme.faint)
               }

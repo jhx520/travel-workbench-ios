@@ -314,6 +314,7 @@ struct SettlementSheet: View {
                 Image(systemName: "arrow.right")
                   .font(.system(size: 11, weight: .semibold))
                   .foregroundStyle(Theme.faint)
+                  .accessibilityHidden(true)
                 Text(t.toName)
                   .font(Theme.Font.body)
                   .foregroundStyle(Theme.ink)

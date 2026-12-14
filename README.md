@@ -18,6 +18,7 @@ app-dev/
 │  ├─ Info.plist            # ATS 放开明文（局域网 http）、竖屏
 │  ├─ Design/Theme.swift    # 设计 token，色值沿用 site/css/style.css
 │  ├─ GlassKit/Glass.swift  # 玻璃层：iOS 26 原生 / iOS 18 降级
+│  ├─ Assets.xcassets/      # AppIcon（网页版 favicon 重画）+ AppMark
 │  ├─ Net/
 │  │  ├─ APIClient.swift    # Cookie 会话 + ETag 304 + 409 冲突
 │  │  ├─ AppModel.swift     # 会话 / 数据 / 同步状态
@@ -28,7 +29,9 @@ app-dev/
 │     ├─ Root/RootView.swift      # 5 个 tab + 我的
 │     ├─ Trips/TripsView.swift    # 行程列表 / 卡 / 详情
 │     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细
+│     ├─ Trips/TripSheetView.swift   # 行程单导出（ImageRenderer → PNG）
 │     ├─ Spots/SpotsView.swift       # 规划：地点按天排布 + 当天内排序
+│     ├─ Spots/TripRouteSheet.swift  # 路线地图（MapKit，直线示意）
 │     ├─ Budget/LedgerView.swift     # 记账流水 + 合计 + 支出结构
 │     ├─ Budget/BillSheets.swift     # 记一笔 + 结算方案
 │     ├─ Pack/PackView.swift         # 打包清单（分组勾选 + 底部输入）
@@ -43,6 +46,7 @@ app-dev/
 │  │  ├─ Bills.swift        # BillDraft / BillCategory
 │  │  ├─ TripDraft.swift    # 新建行程的字段规则
 │  │  ├─ Spots.swift        # 地点视图 / 按天归一化 / onMove 语义
+│  │  ├─ TripChecks.swift   # 出行核验（没订住宿 / 同天两城 …）
 │  │  ├─ Packing.swift      # 打包条目 + 四个分类
 │  │  ├─ TripClock.swift    # 天数 / 第几天
 │  │  ├─ Money.swift        # 分 <-> 元
@@ -54,7 +58,8 @@ app-dev/
 ├─ codemagic.yaml           # 云构建：出未签名 IPA
 └─ scripts/
    ├─ push.sh               # 推送重试（SSH 443）
-   └─ make_icon.py          # 按 favicon.svg 重画 AppIcon（1024）+ AppMark
+   ├─ make_icon.py          # 按 favicon.svg 重画 AppIcon（1024）+ AppMark
+   └─ resign.sh             # 7 天过期后重签（macOS；Windows 见 README）
 ```
 
 `.xcodeproj` 是生成物，不进版本库。
@@ -76,8 +81,12 @@ app-dev/
 - [x] 本地快照：整份 payload + base 写进 Application Support，冷启动同步读盘；离线记的账杀了进程也在
 - [x] 恢复网络自动补推：进 App、切回前台、点「立即同步」三处补推；401 不再把人踢出已缓存的空间
 - [x] 规划页：地点按天排布（待规划沉底）、当天内拖拽排序、改名/改天/填坐标、左滑删除
+- [x] 路线地图：MapKit 每天一条折线 + 站点编号 + 直线合计里程（不是驾车路径，界面上写明了）
+- [x] 行程单导出：离屏渲染成长图，对外版/内部版两套，走系统分享面板
+- [x] App 名「山外山」+ 图标按网页版 favicon 重画；登录页与启动页用同一个标记
+- [x] Dynamic Type：字体全部换成文本样式（固定字号不跟系统放大）；图标按钮补朗读标签
 
-没做（按 P4–P5 排）：规划页的地图与路线、行程单导出、后台通知与推送。
+没做：后台刷新与推送、把高德驾车路径接成 MKDirections、iPad 布局。
 
 ---
 
@@ -131,6 +140,20 @@ Windows 侧用 **Sideloadly**（需先装 iTunes）或 **AltStore**：
 
 > 顺带一句：如果打算长期用，99 美元/年换 TestFlight（90 天有效、免重签、有推送）比每 7 天折腾一次便宜。
 
+### 7 天后过期怎么办
+
+不是 App 坏了，是免费证书到期。重签一次再装一遍，**数据不丢**：本体在服务端，本地那份快照在 `Application Support/TravelWorkbench/`，同一 bundle id 覆盖安装不会清它。
+
+Windows（当前环境）：
+
+1. Sideloadly 拖入 `TravelApp-unsigned.ipa` → 填 Apple ID → Start
+2. 手机上 **设置 → 通用 → VPN与设备管理 → 开发者 App** 重新信任
+3. 打开 App，直接就是上次的数据；没网也会先显示本地快照
+
+macOS（将来有 Mac 时）：`./scripts/resign.sh TravelApp-unsigned.ipa`，它会解包、先签 `Frameworks/` 里的嵌套项再签外层、重新打包（顺序反了外层签名会失效）。Windows 上这个脚本只打印上面那三步 —— 没有 `codesign`，别指望命令行能签。
+
+出门前先看一眼 App 还能不能打开，比在机场发现打不开强。
+
 ---
 
 ## 6. 后端契约（照抄，不要自己发明）
@@ -177,10 +200,10 @@ tab bar、浮动按钮、toolbar、sheet 顶栏才用玻璃；内容卡片是纯
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P1 | 骨架补完：空态、错误提示、服务器地址校验 | ✅ 登录页有「测试连接」，各页有引导式空态 |
-| P2 | 行程：新建/编辑、同行人与分组、地点规划、MapKit 路线 | 🚧 行程/同行人/分组/地点排布已通，地图与路线未做 |
+| P2 | 行程：新建/编辑、同行人与分组、地点规划、MapKit 路线 | ✅ 地点按天排布 + 当天排序 + 路线地图（直线示意，非驾车路径） |
 | P3 | 记账：记一笔、按行程账单、结算页、打包清单 | ✅ 三块都可写，与网页版字段逐项对齐 |
 | P4 | 离线：本地快照、恢复网络补推 | 🚧 第一层已通（整份快照落盘 + 三处补推）；后台刷新与本地通知未做 |
-| P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签脚本 | 未开始 |
+| P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签脚本 | ✅ 行程单双版本导出、字体改文本样式、图标按钮与状态有朗读标签、重签流程成文 |
 
 ### 写入层到底写了什么
 
@@ -223,3 +246,28 @@ App 原来只能读。这一版补上了写入路径，所有改动都是「先�
 
 跨天拖动故意没做：`List` 的 `onMove` 只在自己那一段里生效，硬做跨段手势要么脆弱、要么骗用户。改「第几天」放在编辑页的选择器里，一步到位。「当天内排序」则必须精确复刻 SwiftUI 的 `onMove` 语义 —— 那个 `move(fromOffsets:toOffset:)` 定义在 SwiftUI 里，而 `TravelKit` 不依赖 SwiftUI（Windows 上要能跑单测），所以自己实现了一份，`SpotsTests` 逐条对齐语义。
 
+
+### 地图为什么是直线，不是驾车路径
+
+网页版用高德瓦片 + `/api/drive` 驾车规划。iOS 版没有照搬，两个原因都不涉审美：
+
+1. 高德/腾讯/百度的瓦片要 key，塞进 App 就得跟着安装包发出去，还得在境外解释「为什么地图是空的」；
+2. 驾车路径是联网接口，飞机上、山里、境外没卡的时候恰恰最需要看地图。
+
+所以用系统地图 + 点与点之间的**直线**，界面上直接写「直线示意，非驾车路径」，并给直线合计里程。想要真实路线时接 `MKDirections` 是渐进增强，不影响现在能用。
+
+坐标不转换是对的：网页版存的是高德 POI 的 GCJ-02，国内 MapKit 底图与坐标同一口径，钉点不偏；出了境网页版拿到的是 WGS-84 一类值，同样对得上。
+
+### 行程单为什么分两版
+
+网页版那张长图（`site/js/trip-sheet.js`）近 800 行样式，本版只做「真的会被用到的部分」：封面、出发前核验、按天行程、打包进度、费用、同行人。
+
+对外版关掉预算/已花/超支 —— 这张单子经常直接发给同行者甚至发朋友圈，自家账目不该跟着出去。iOS 侧把「核验规则」抽进 `TravelKit/TripChecks.swift` 并加了单测：`trip-sheet.js` 里那几条判断没有测试，抄错不会报错，只会让「还没订住宿」这种提醒静默消失。
+
+导出走的链路是 `ImageRenderer` → `UIImage` → 临时 PNG → `ShareLink`，不自己写分享面板。页面宽度写死 720pt、颜色写死浅色：长图不该因为手机开着深色模式就变成一张黑底图。
+
+### 无障碍：固定字号是个真坑
+
+`Theme.Font` 原来是 `.system(size:)`，**完全不跟「文字大小」设置走** —— 用户把系统字体调到最大，App 里一行都不变大，等于没做 Dynamic Type。这一版全部换成文本样式（`.title2` / `.headline` / `.subheadline` / `.footnote` / `.caption2`），这些样式在默认档位正好是原来那几号字，默认观感不变，调大才跟着放大。
+
+VoiceOver 侧补了两类：图标按钮（记一笔、结算、加地点、更多、加入清单）都有 `accessibilityLabel`；状态要合成一句话读的（打包是否完成、第几站去哪）用 `accessibilityLabel` 覆盖，装饰性图标（色点、地图钉、箭头）`accessibilityHidden(true)`。

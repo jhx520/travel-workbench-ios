@@ -56,13 +56,18 @@ enum Theme {
 
   /* ---------- 字阶（跟随 Dynamic Type） ---------- */
   enum Font {
-    static let bigTitle = SwiftUI.Font.system(size: 30, weight: .bold)
-    static let title = SwiftUI.Font.system(size: 22, weight: .semibold)
-    static let headline = SwiftUI.Font.system(size: 17, weight: .semibold)
-    static let body = SwiftUI.Font.system(size: 15)
-    static let caption = SwiftUI.Font.system(size: 13)
-    static let tiny = SwiftUI.Font.system(size: 11, weight: .medium)
-    static let mono = SwiftUI.Font.system(size: 15, weight: .medium, design: .rounded)
+    /* 一律用**文本样式**而不是固定字号：固定 size 的系统字体不跟「文字大小」
+       设置走，用户把字调大 App 里一行都不变 —— 那等于没做无障碍。
+       这些样式在默认档位上正好是原来那几号字（title2 22 / headline 17 /
+       subheadline 15 / footnote 13 / caption2 11），默认观感不变，
+       调大才跟着放大。 */
+    static let bigTitle = SwiftUI.Font.title.weight(.bold)
+    static let title = SwiftUI.Font.title2.weight(.semibold)
+    static let headline = SwiftUI.Font.headline
+    static let body = SwiftUI.Font.subheadline
+    static let caption = SwiftUI.Font.footnote
+    static let tiny = SwiftUI.Font.caption2.weight(.medium)
+    static let mono = SwiftUI.Font.system(.subheadline, design: .rounded).weight(.medium)
   }
 
   /// 深浅色分别取两个色值，跟随系统
