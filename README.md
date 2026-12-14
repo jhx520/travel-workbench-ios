@@ -25,9 +25,10 @@ app-dev/
 │  ├─ Support/AppDate.swift # DatePicker ↔ "yyyy-MM-dd"（本地时区）
 │  └─ Features/
 │     ├─ Login/LoginView.swift
-│     ├─ Root/RootView.swift      # 4 个 tab + 我的
+│     ├─ Root/RootView.swift      # 5 个 tab + 我的
 │     ├─ Trips/TripsView.swift    # 行程列表 / 卡 / 详情
 │     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细
+│     ├─ Spots/SpotsView.swift       # 规划：地点按天排布 + 当天内排序
 │     ├─ Budget/LedgerView.swift     # 记账流水 + 合计 + 支出结构
 │     ├─ Budget/BillSheets.swift     # 记一笔 + 结算方案
 │     ├─ Pack/PackView.swift         # 打包清单（分组勾选 + 底部输入）
@@ -41,6 +42,7 @@ app-dev/
 │  │  ├─ Currency.swift     # 币种表 + 汇率（含默认汇率兜底）
 │  │  ├─ Bills.swift        # BillDraft / BillCategory
 │  │  ├─ TripDraft.swift    # 新建行程的字段规则
+│  │  ├─ Spots.swift        # 地点视图 / 按天归一化 / onMove 语义
 │  │  ├─ Packing.swift      # 打包条目 + 四个分类
 │  │  ├─ TripClock.swift    # 天数 / 第几天
 │  │  ├─ Money.swift        # 分 <-> 元
@@ -70,8 +72,9 @@ app-dev/
 - [x] 结算页（转账方案 + 每人净额）、支出结构条、预算进度
 - [x] 本地快照：整份 payload + base 写进 Application Support，冷启动同步读盘；离线记的账杀了进程也在
 - [x] 恢复网络自动补推：进 App、切回前台、点「立即同步」三处补推；401 不再把人踢出已缓存的空间
+- [x] 规划页：地点按天排布（待规划沉底）、当天内拖拽排序、改名/改天/填坐标、左滑删除
 
-没做（按 P4–P5 排）：MapKit 路线与地点拖拽排序、行程单导出、后台通知与推送。
+没做（按 P4–P5 排）：规划页的地图与路线、行程单导出、后台通知与推送。
 
 ---
 
@@ -171,7 +174,7 @@ tab bar、浮动按钮、toolbar、sheet 顶栏才用玻璃；内容卡片是纯
 | 阶段 | 内容 | 状态 |
 |---|---|---|
 | P1 | 骨架补完：空态、错误提示、服务器地址校验 | ✅ 登录页有「测试连接」，各页有引导式空态 |
-| P2 | 行程：新建/编辑、同行人与分组、MapKit 路线、地点排序 | 🚧 新建/编辑/同行人/分组已通，路线与地点排序未做 |
+| P2 | 行程：新建/编辑、同行人与分组、地点规划、MapKit 路线 | 🚧 行程/同行人/分组/地点排布已通，地图与路线未做 |
 | P3 | 记账：记一笔、按行程账单、结算页、打包清单 | ✅ 三块都可写，与网页版字段逐项对齐 |
 | P4 | 离线：本地快照、恢复网络补推 | 🚧 第一层已通（整份快照落盘 + 三处补推）；后台刷新与本地通知未做 |
 | P5 | 打磨：行程单（ImageRenderer）、Dynamic Type、VoiceOver、重签脚本 | 未开始 |
@@ -202,4 +205,18 @@ App 原来只能读。这一版补上了写入路径，所有改动都是「先�
 `DiskStoreTests.testDirtyKeepsBaseUnchanged` 守的就是这张表的第二行。落盘用 `.atomic`（先写临时文件再替换），半截 JSON 不会留在盘上；文件真坏了就当没有并删掉 —— 服务端那份还在，比每次启动都解码失败强。
 
 补推有三个入口：`bootstrap()`（上次没推完的，且**先推再拉**，顺序反了会把本地改动拉没）、`scenePhase == .active`（后台被挂起时那次 push 没跑完）、以及「我的 → 立即同步」。401 不再直接踢回登录页：有本地数据就留在 tab 里，只标 `needsSignIn`，改动继续存本机 —— 在路上被登出，比数据看起来旧一点糟得多。
+
+### 地点为什么不另建一个集合
+
+网页版把规划数据**挂在行程上**（`trip.spots = [...]`），`db.spots` 那个是「我的地点」库，两回事。iOS 版照抄这个位置，不新建集合 —— 另起炉灶等于两端各存一份，谁也不会去读对方那份。
+
+三条必须一起照抄的约定（`site/js/pages/spots.js`）：
+
+| 约定 | 为什么不能改 |
+|---|---|
+| `day = 0` 是「待规划」 | 当成「第 0 天」排到最前，整块板子的顺序就错了 |
+| **数组顺序就是当天顺序**，没有 order 字段 | 网页版拖完是「先按天、再按卡片顺序」写回，iOS 也必须写这个次序 |
+| 同一条行程里地点名不重复 | 网页版按 `name` 去重，绕过去会出现两行同名卡片 |
+
+跨天拖动故意没做：`List` 的 `onMove` 只在自己那一段里生效，硬做跨段手势要么脆弱、要么骗用户。改「第几天」放在编辑页的选择器里，一步到位。「当天内排序」则必须精确复刻 SwiftUI 的 `onMove` 语义 —— 那个 `move(fromOffsets:toOffset:)` 定义在 SwiftUI 里，而 `TravelKit` 不依赖 SwiftUI（Windows 上要能跑单测），所以自己实现了一份，`SpotsTests` 逐条对齐语义。
 
