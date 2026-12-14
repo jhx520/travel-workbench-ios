@@ -265,6 +265,10 @@ struct SettlementSheet: View {
 
   let trip: TripView
 
+  init(trip: TripView) {
+    self.trip = trip
+  }
+
   private var result: SettlementResult { model.settlement(for: trip) }
 
   var body: some View {

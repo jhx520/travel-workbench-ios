@@ -18,6 +18,12 @@ struct TripEditorView: View {
   /// nil = 新建
   let editing: TripView?
 
+  /* 显式写 init：本类型有 private 的 @State，靠编译器合成的 memberwise init
+     在跨文件调用时容易踩访问级别，自己写一行最省事 */
+  init(editing: TripView?) {
+    self.editing = editing
+  }
+
   @State private var name = ""
   @State private var hasDates = true
   @State private var start = AppDate.today

@@ -10,6 +10,9 @@ workflows:
     name: iOS · 未签名 IPA
     instance_type: mac_mini_m2
     max_build_duration: 60
+    # 同一个 commit 连着触发时，新的直接顶掉旧的：
+    # 否则两个构建抢同一台机器，界面上会变成「failed + 日志加载不出来」
+    cancel_previous_builds: true
     environment:
       # 需要真·液态玻璃（.glassEffect）时改成 26 系列；
       # 构建 iOS 18 也能用 Xcode 26，只是 LIQUID_GLASS 开关不开。
