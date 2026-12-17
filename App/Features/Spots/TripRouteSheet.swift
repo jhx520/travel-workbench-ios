@@ -37,13 +37,17 @@ struct TripRouteSheet: View {
   var body: some View {
     NavigationStack {
       TripRouteMap(groups: groups)
-        .navigationTitle(tripName.isEmpty ? "路线" : tripName)
         .navigationBarTitleDisplayMode(.inline)
-        .toolbar {
-          ToolbarItem(placement: .confirmationAction) {
-            Button("完成") { dismiss() }
+        .toolbar(.hidden, for: .navigationBar)
+        .overlay(alignment: .topLeading) {
+          GlassIconButton(systemImage: "checkmark", label: "完成路线") {
+            dismiss()
           }
+          .padding(.leading, 16)
+          .padding(.top, 6)
         }
+        .interactiveDismissDisabled(true)
+        .accessibilityAction(named: "关闭") { dismiss() }
     }
   }
 }
@@ -57,6 +61,7 @@ struct TripRouteMap: View {
   @State private var camera: MapCameraPosition = .automatic
   @State private var mode: RouteMode = .driving
   @State private var router = DrivingRoutes()
+  @State private var selectedStop: String?
 
   var body: some View {
     Group {
@@ -95,18 +100,8 @@ struct TripRouteMap: View {
       }
 
       ForEach(stops) { stop in
-        Annotation("\(stop.dayLabel) 第 \(stop.number) 站 · \(stop.name)",
-                   coordinate: stop.coordinate) {
-          ZStack {
-            Circle()
-              .fill(dayColor(stop.day))
-              .frame(width: 26, height: 26)
-            Text("\(stop.number)")
-              .font(.system(size: 12, weight: .bold, design: .rounded))
-              .foregroundStyle(.white)
-          }
-          .overlay(Circle().stroke(.white, lineWidth: 2))
-          .shadow(radius: 2, y: 1)
+        Annotation("", coordinate: stop.coordinate) {
+          stopMarker(stop)
         }
       }
     }
@@ -114,37 +109,68 @@ struct TripRouteMap: View {
     .safeAreaInset(edge: .bottom) { legend }
   }
 
-  private var emptyState: some View {
-    VStack(spacing: 10) {
-      Image(systemName: "map")
-        .font(.system(size: 30))
-        .foregroundStyle(Theme.faint)
-      Text("还没有可定位的地点")
-        .font(Theme.Font.headline)
-        .foregroundStyle(Theme.ink)
-      Text("在「规划」里给地点填上纬度经度，这里就会画出路线")
-        .font(Theme.Font.caption)
-        .foregroundStyle(Theme.muted)
-        .multilineTextAlignment(.center)
+  /// 站点标记：当天色实心圆 + 白描边 + 序号；选中放大并浮出站名气泡
+  private func stopMarker(_ stop: RouteStop) -> some View {
+    let active = selectedStop == stop.id
+    let diameter: CGFloat = active ? 34 : 28
+    return Button {
+      selectedStop = active ? nil : stop.id
+    } label: {
+      VStack(spacing: 4) {
+        if active {
+          Text(stop.name)
+            .font(Theme.Font.caption.weight(.semibold))
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .fixedSize()
+            .padding(.horizontal, 10)
+            .padding(.vertical, 5)
+            .glassSurface(in: Capsule())
+        }
+        ZStack {
+          Circle()
+            .fill(Theme.dayColor(stop.day))
+            .frame(width: diameter, height: diameter)
+          Text("\(stop.number)")
+            .font(.system(size: active ? 14 : 12, weight: .bold, design: .rounded))
+            .foregroundStyle(.white)
+        }
+        .overlay(Circle().stroke(Color.white, lineWidth: 2))
+        .shadow(color: .black.opacity(0.25), radius: 4, x: 0, y: 2)
+      }
     }
-    .padding(28)
-    .frame(maxWidth: .infinity, maxHeight: .infinity)
-    .background(Theme.canvas)
+    .buttonStyle(.plain)
+    .animation(Theme.Motion.select, value: active)
+    .accessibilityLabel("\(stop.dayLabel) 第 \(stop.number) 站 \(stop.name)")
+    .accessibilityHint(active ? "轻点收起" : "轻点显示站名")
+  }
+
+  private var emptyState: some View {
+    ZStack {
+      PaperBackdrop()
+      EmptyState(
+        title: "还没有可定位的地点",
+        message: "在「规划」里给地点填上纬度经度，这里就会画出路线",
+        actionTitle: nil,
+        systemImage: "map"
+      )
+    }
   }
 
   /* ---------- 图例 ---------- */
 
   private var legend: some View {
     VStack(alignment: .leading, spacing: 10) {
-      HStack(spacing: 10) {
+      HStack(alignment: .center, spacing: 10) {
         Text("\(stops.count) 个点")
-          .font(Theme.Font.caption.weight(.semibold))
+          .font(Theme.Font.number(.caption, weight: .bold))
           .foregroundStyle(Theme.ink)
 
         if distanceKm > 0 {
           Text(distanceLabel)
             .font(Theme.Font.tiny)
             .foregroundStyle(Theme.muted)
+            .lineLimit(1)
         }
 
         Spacer(minLength: 8)
@@ -170,8 +196,8 @@ struct TripRouteMap: View {
         Spacer(minLength: 0)
       }
 
-      ScrollView(.horizontal, showsIndicators: false) {
-        HStack(spacing: 8) {
+      ScrollView(.horizontal) {
+        HStack(spacing: 10) {
           ForEach(dayPaths) { path in
             HStack(spacing: 5) {
               Circle().fill(path.color).frame(width: 8, height: 8)
@@ -182,15 +208,11 @@ struct TripRouteMap: View {
           }
         }
       }
+      .scrollIndicators(.hidden)
       .accessibilityHidden(true)
     }
-    .padding(.horizontal, 14)
-    .padding(.vertical, 10)
-    .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 16, style: .continuous)
-        .strokeBorder(Theme.line, lineWidth: 0.8)
-    )
+    .padding(16)
+    .glassSurface(in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     .padding(.horizontal, Theme.Space.page)
     .padding(.bottom, 8)
   }
@@ -262,7 +284,7 @@ struct TripRouteMap: View {
           ? (path?.coordinates ?? [])
           : [leg.from, leg.to],
         driving: path != nil,
-        color: dayColor(leg.day)
+        color: Theme.dayColor(leg.day)
       )
     }
   }
@@ -275,7 +297,7 @@ struct TripRouteMap: View {
         day: group.day,
         label: group.day == SpotPlan.unplanned ? "待规划" : "第 \(group.day) 天",
         coordinates: points,
-        color: dayColor(group.day)
+        color: Theme.dayColor(group.day)
       )
     }
   }
@@ -379,14 +401,4 @@ private struct RouteDayPath: Identifiable {
   let color: Color
 
   var id: Int { day }
-}
-
-/// 每天一个颜色，取自网页版 `DAY_C`（那一族蓝-青-靛）；
-/// 「待规划」用橙色，跟 App 里其它「还没弄完」的状态同色。
-private func dayColor(_ day: Int) -> Color {
-  if day == SpotPlan.unplanned { return Theme.orange }
-  let palette = ["#2f7fed", "#14b8a6", "#6366f1", "#0ea5e9",
-                 "#8b5cf6", "#0891b2", "#7c93f0", "#2dd4bf"]
-  let index = ((day - 1) % palette.count + palette.count) % palette.count
-  return Color(hexString: palette[index])
 }

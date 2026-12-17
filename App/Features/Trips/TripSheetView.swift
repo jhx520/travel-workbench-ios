@@ -63,46 +63,32 @@ struct TripSheetExportSheet: View {
     NavigationStack {
       ScrollView {
         VStack(spacing: 14) {
-          Toggle(isOn: $includeMoney) {
-            VStack(alignment: .leading, spacing: 2) {
-              Text("包含金额与费用")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.ink)
-              Text("关掉就是对外版：只有行程和提醒，可以直接发给同行者")
-                .font(Theme.Font.tiny)
-                .foregroundStyle(Theme.muted)
+          SurfaceCard {
+            Toggle(isOn: $includeMoney) {
+              VStack(alignment: .leading, spacing: 3) {
+                Text("包含金额与费用")
+                  .font(Theme.Font.body.weight(.medium))
+                  .foregroundStyle(Theme.ink)
+                Text("关掉就是对外版：只有行程和提醒，可以直接发给同行者")
+                  .font(Theme.Font.tiny)
+                  .foregroundStyle(Theme.muted)
+                  .fixedSize(horizontal: false, vertical: true)
+              }
             }
+            .tint(Theme.brand)
           }
-          .padding(12)
-          .background(Theme.card, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
 
-          if let image {
-            Image(uiImage: image)
-              .resizable()
-              .scaledToFit()
-              .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
-              .overlay(
-                RoundedRectangle(cornerRadius: 12, style: .continuous)
-                  .strokeBorder(Theme.line, lineWidth: 0.8)
-              )
-              .accessibilityLabel("行程单预览")
-          } else if failed {
-            Text("这张单子没画出来 —— 联系信息太少或数据异常，试试先补全行程")
-              .font(Theme.Font.caption)
-              .foregroundStyle(Theme.orange)
-              .padding(.vertical, 40)
-          } else {
-            ProgressView()
-              .padding(.vertical, 60)
-          }
+          preview
         }
         .padding(.horizontal, Theme.Space.page)
         .padding(.top, 12)
+        .padding(.bottom, 24)
         /* iPad 上 Sheet 有一千多点宽，预览图撑满会大到看不到整页 */
         .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
       }
       .scrollContentBackground(.hidden)
-      .background(Theme.canvas)
+      .background(PaperBackdrop())
       .navigationTitle("行程单")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -116,20 +102,53 @@ struct TripSheetExportSheet: View {
     }
   }
 
+  /// 预览区：720pt 纸面等比缩到容器宽，外圈 hero 阴影，像一张真的纸
+  @ViewBuilder
+  private var preview: some View {
+    if let image {
+      Image(uiImage: image)
+        .resizable()
+        .scaledToFit()
+        .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        .overlay(
+          RoundedRectangle(cornerRadius: 12, style: .continuous)
+            .strokeBorder(Theme.ink.opacity(0.06), lineWidth: 0.5)
+        )
+        .elevation(.hero)
+        .accessibilityLabel("行程单预览")
+    } else if failed {
+      SurfaceCard {
+        HStack(spacing: 10) {
+          CategorySquircle(symbol: "exclamationmark.triangle.fill", color: Theme.orange, size: 36)
+          Text("这张单子没画出来 —— 联系信息太少或数据异常，试试先补全行程")
+            .font(Theme.Font.caption)
+            .foregroundStyle(Theme.orange)
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+        }
+      }
+    } else {
+      ProgressView()
+        .padding(.vertical, 60)
+    }
+  }
+
   private var shareBar: some View {
     VStack(spacing: 0) {
       if let fileURL {
         ShareLink(item: fileURL) {
           Label("分享 / 存到相册", systemImage: "square.and.arrow.up")
-            .font(Theme.Font.body)
+            .font(Theme.Font.headline)
             .foregroundStyle(.white)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 13)
-            .background(Theme.accentFill, in: Capsule())
+            .frame(height: 50)
+            .background(Theme.gradBrand, in: Capsule())
+            .shadow(color: Theme.brandFill.opacity(0.26), radius: 14, x: 0, y: 8)
         }
         .padding(.horizontal, Theme.Space.page)
         .padding(.vertical, 10)
         .frame(maxWidth: 520)
+        .frame(maxWidth: .infinity)
       }
     }
     .background(.ultraThinMaterial)

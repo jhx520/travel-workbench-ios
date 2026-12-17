@@ -2,20 +2,14 @@ import SwiftUI
 import TravelKit
 
 /* ============================================================
- * SpotsView —— 行程规划（地点 / 按天排布）
- *
- * 网页版这一页上半是地图、下半是按天排布的规划板。原生版先做板：
- * 「哪天去哪几个地方、顺序怎么排」是这一页真正在解决的事，
- * 地图是它的可视化，不是它的前提。
+ * SpotsView —— 行程规划（时间轴 / 按天排布）
  *
  * 交互全部走系统原生：
  *   · 点一行 → 编辑（改名字、改在第几天、填坐标）
  *   · 左滑 → 删除
- *   · 右上「排序」→ List 的 onMove，当天内拖动改顺序
- *
- * 跨天拖动故意没做：List 的 onMove 只在自己那一段里生效，
- * 硬做跨段的拖拽要么自己写手势（脆弱），要么骗用户。
- * 改「第几天」放在编辑页的选择器里，一步到位还不容易拖错。
+ *   · 右上「编辑」→ List 的 onMove，当天内拖动改顺序
+ *   · DayRail 切天：一次只看一天，待规划用虚线边单独一格
+ * 跨天拖动故意没做：改「第几天」放在编辑页的选择器里。
  * ============================================================ */
 
 struct SpotsView: View {
@@ -24,6 +18,8 @@ struct SpotsView: View {
   @State private var scope = ""
   @State private var editing: SpotDraft?
   @State private var showingMap = false
+  /// nil = 跟着第一组走（数据变了也不会指向不存在的天）
+  @State private var selectedDay: Int?
 
   /// iPad 上「排队」和「看路线」本来就该同时看见：左边排，右边立刻变
   private var wide: Bool { sizeClass == .regular }
@@ -41,8 +37,6 @@ struct SpotsView: View {
 
   private var groups: [SpotGroup] { SpotPlan.groups(spots) }
 
-  private var locatedCount: Int { spots.filter(\.located).count }
-
   var body: some View {
     if wide {
       HStack(spacing: 0) {
@@ -51,7 +45,7 @@ struct SpotsView: View {
         Divider().overlay(Theme.line)
         TripRouteMap(groups: groups)
       }
-      .background(Theme.canvas)
+      .background(PaperBackdrop())
     } else {
       listScreen
     }
@@ -61,50 +55,64 @@ struct SpotsView: View {
     NavigationStack {
       List {
         Section {
-          scopeBar
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 6, trailing: 0))
-            .listRowBackground(Color.clear)
-            .listRowSeparator(.hidden)
-
-          if !spots.isEmpty {
-            summaryCard
-              .listRowInsets(EdgeInsets(top: 0, leading: Theme.Space.page, bottom: 6, trailing: Theme.Space.page))
+          if model.trips.count > 1 {
+            scopeBar
+              .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 2, trailing: 0))
+              .listRowBackground(Color.clear)
+              .listRowSeparator(.hidden)
+          }
+          if !groups.isEmpty {
+            DayRail(items: dayItems, selection: dayBinding)
+              .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 6, trailing: 0))
               .listRowBackground(Color.clear)
               .listRowSeparator(.hidden)
           }
         }
 
         if tripId.isEmpty {
-          Section { prompt("先建一趟行程", "「行程」页右上角 + 新建一趟，规划才有地方挂", "airplane") }
+          Section {
+            prompt(
+              "先建一趟行程",
+              "「行程」页右上角 + 新建一趟，规划才有地方挂",
+              "airplane"
+            )
+          }
         } else if spots.isEmpty {
-          Section { prompt("还没排任何地点", "点右上角 + 加一个；地点会先落在「待规划」，再挪到具体哪天", "mappin.and.ellipse") }
+          Section {
+            prompt(
+              "还没排任何地点",
+              "点右上角 + 加一个；地点会先落在「待规划」，再挪到具体哪天",
+              "mappin.and.ellipse"
+            )
+          }
         }
 
-        ForEach(groups) { group in
+        ForEach(visibleGroups) { group in
           Section {
             ForEach(numbered(group.spots)) { entry in
-              row(entry)
+              row(entry, group: group)
             }
             .onMove { from, to in
               Task { await model.moveSpot(day: group.day, from: from, to: to, tripId: tripId) }
             }
+            addSpotRow(day: group.day)
           } header: {
-            HStack(spacing: 6) {
-              Text(dayLabel(group.day))
-              Spacer()
-              Text("\(group.spots.count) 个")
-                .foregroundStyle(Theme.faint)
-            }
-            .font(Theme.Font.tiny)
-            .textCase(nil)
+            dayHeader(group)
           }
         }
       }
       .listStyle(.insetGrouped)
       .scrollContentBackground(.hidden)
-      .background(Theme.canvas)
-      .navigationTitle("规划")
+      .background(PaperBackdrop())
+      .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        ToolbarItem(placement: .principal) {
+          Text("规划")
+            .font(Theme.Font.displayS)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
         /* 宽屏时地图就常驻在右栏，这个按钮会变成「再打开一遍同样的地图」 */
         if !wide {
           ToolbarItem(placement: .topBarLeading) {
@@ -122,7 +130,7 @@ struct SpotsView: View {
         }
         ToolbarItem(placement: .topBarTrailing) {
           Button {
-            editing = SpotDraft(day: groups.first { $0.day > 0 }?.day ?? 0)
+            editing = SpotDraft(day: firstPlannedDay)
           } label: {
             Image(systemName: "plus")
           }
@@ -147,52 +155,134 @@ struct SpotsView: View {
     }
   }
 
-  /* ---------- 单行 ---------- */
+  /* ---------- 天切换 ---------- */
 
-  private func row(_ entry: NumberedSpot) -> some View {
+  private var dayItems: [DayRailItem] {
+    groups.map { group in
+      DayRailItem(
+        id: group.day,
+        title: group.day == SpotPlan.unplanned ? "待规划" : "D\(group.day)",
+        subtitle: group.day == SpotPlan.unplanned ? "\(group.spots.count) 个" : dayShort(group.day),
+        count: group.spots.count
+      )
+    }
+  }
+
+  private var activeDay: Int {
+    if let selectedDay, groups.contains(where: { $0.day == selectedDay }) {
+      return selectedDay
+    }
+    return groups.first?.day ?? SpotPlan.unplanned
+  }
+
+  private var visibleGroups: [SpotGroup] {
+    groups.filter { $0.day == activeDay }
+  }
+
+  private var dayBinding: Binding<Int> {
+    Binding(
+      get: { activeDay },
+      set: { selectedDay = $0 }
+    )
+  }
+
+  private var firstPlannedDay: Int {
+    groups.first { $0.day > 0 }?.day ?? SpotPlan.unplanned
+  }
+
+  /* ---------- 天标题 ---------- */
+
+  private func dayHeader(_ group: SpotGroup) -> some View {
+    let pending = group.spots.filter { !$0.located }.count
+    return HStack(alignment: .firstTextBaseline, spacing: 8) {
+      Text(dayTitle(group.day))
+        .font(Theme.Font.displayS)
+        .foregroundStyle(Theme.ink)
+      if !dayWeekday(group.day).isEmpty {
+        Text(dayWeekday(group.day))
+          .font(Theme.Font.caption)
+          .foregroundStyle(Theme.muted)
+      }
+      Spacer(minLength: 8)
+      if pending > 0 {
+        Text("\(pending) 个待定位")
+          .font(Theme.Font.tiny)
+          .foregroundStyle(Theme.orange)
+      }
+      Text("\(group.spots.count) 个")
+        .font(Theme.Font.number(.caption, weight: .semibold))
+        .foregroundStyle(Theme.muted)
+    }
+    .textCase(nil)
+    .padding(.top, 6)
+    .padding(.bottom, 2)
+    .accessibilityElement(children: .combine)
+  }
+
+  /* ---------- 时间轴行 ---------- */
+
+  private func row(_ entry: NumberedSpot, group: SpotGroup) -> some View {
     let spot = entry.spot
+    let color = Theme.dayColor(group.day)
+    let isLast = entry.index == group.spots.count
+    let pending = group.day == SpotPlan.unplanned
+
     return Button {
       editing = SpotDraft(editing: spot)
     } label: {
-      HStack(spacing: 11) {
-        /* 当天的第几个点：顺序就是路线，所以这个序号不是装饰 */
-        Text("\(entry.index)")
-          .font(.system(size: 12, weight: .semibold, design: .rounded))
-          .foregroundStyle(Theme.accentFill)
-          .frame(width: 24, height: 24)
-          .background(Theme.accentSoft, in: Circle())
+      HStack(alignment: .top, spacing: 12) {
+        rail(
+          index: entry.index,
+          color: color,
+          isLast: isLast,
+          pending: pending
+        )
 
-        VStack(alignment: .leading, spacing: 2) {
+        VStack(alignment: .leading, spacing: 4) {
           Text(spot.name)
-            .font(Theme.Font.body)
+            .font(Theme.Font.headline)
             .foregroundStyle(Theme.ink)
             .lineLimit(1)
           if !spot.subtitle.isEmpty {
             Text(spot.subtitle)
-              .font(Theme.Font.tiny)
+              .font(Theme.Font.caption)
               .foregroundStyle(Theme.muted)
               .lineLimit(1)
+          }
+          HStack(spacing: 8) {
+            if let price = spot.price, price > 0 {
+              Text("¥" + String(Int(price.rounded())))
+                .font(Theme.Font.number(.caption, weight: .semibold))
+                .foregroundStyle(Theme.ink2)
+                .padding(.horizontal, 7)
+                .padding(.vertical, 2)
+                .background(Theme.cardAlt, in: Capsule())
+            }
+            if !spot.located {
+              HStack(spacing: 3) {
+                Image(systemName: "mappin.slash")
+                  .font(.system(size: 10, weight: .semibold))
+                Text("待定位")
+                  .font(Theme.Font.tiny)
+              }
+              .foregroundStyle(Theme.orange)
+            }
           }
         }
 
         Spacer(minLength: 6)
 
-        if let price = spot.price, price > 0 {
-          Text("¥" + String(Int(price.rounded())))
-            .font(Theme.Font.tiny)
-            .foregroundStyle(Theme.muted)
-        }
-
-        Image(systemName: spot.located ? "mappin.circle.fill" : "mappin.slash")
-          .font(.system(size: 13))
-          .foregroundStyle(spot.located ? Theme.accentFill : Theme.faint)
+        Image(systemName: "chevron.right")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundStyle(Theme.faint)
+          .padding(.top, 6)
           .accessibilityHidden(true)
       }
+      .padding(.vertical, 8)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
-    /* 序号 + 名字 + 城市 + 有没有坐标，是这张卡的全部信息；
-       逐个子元素读一遍会很啰嗦，合成一句 */
+    /* 序号 + 名字 + 城市 + 有没有坐标，是这一行的全部信息 */
     .accessibilityLabel(
       "第 \(entry.index) 站 \(spot.name)"
       + (spot.subtitle.isEmpty ? "" : "，\(spot.subtitle)")
@@ -200,6 +290,8 @@ struct SpotsView: View {
     )
     .accessibilityHint("轻点编辑这个地点")
     .listRowBackground(Theme.card)
+    .listRowSeparator(.hidden)
+    .listRowInsets(EdgeInsets(top: 0, leading: 16, bottom: 0, trailing: 16))
     .swipeActions(edge: .trailing, allowsFullSwipe: true) {
       Button(role: .destructive) {
         Task { await model.deleteSpot(id: spot.id, tripId: tripId) }
@@ -209,91 +301,130 @@ struct SpotsView: View {
     }
   }
 
-  /* ---------- 统计 ---------- */
-
-  private var summaryCard: some View {
-    HStack(alignment: .firstTextBaseline, spacing: 6) {
-      Text("\(spots.count)")
-        .font(.system(size: 24, weight: .bold, design: .rounded))
-        .foregroundStyle(Theme.ink)
-      Text("个地点")
-        .font(Theme.Font.caption)
-        .foregroundStyle(Theme.muted)
-      Spacer()
-      if locatedCount < spots.count {
-        Text("\(spots.count - locatedCount) 个待定位")
-          .font(Theme.Font.tiny)
-          .foregroundStyle(Theme.orange)
+  /// 左轨：序号圆点 + 当天色连线；待规划是虚线描边圆点
+  private func rail(index: Int, color: Color, isLast: Bool, pending: Bool) -> some View {
+    ZStack(alignment: .top) {
+      if !isLast {
+        Rectangle()
+          .fill(color.opacity(0.28))
+          .frame(width: 2)
+          .frame(maxHeight: .infinity)
+          .padding(.top, 26)
+      }
+      if pending {
+        Circle()
+          .fill(color.opacity(0.10))
+          .frame(width: 26, height: 26)
+          .overlay(
+            Circle()
+              .strokeBorder(style: StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+              .foregroundStyle(color)
+          )
+          .overlay(
+            Text("\(index)")
+              .font(.system(size: 12, weight: .bold, design: .rounded))
+              .foregroundStyle(color)
+          )
       } else {
-        Label("都有坐标", systemImage: "location.fill")
-          .font(Theme.Font.tiny)
-          .foregroundStyle(Theme.green)
+        Circle()
+          .fill(color)
+          .frame(width: 26, height: 26)
+          .overlay(Circle().strokeBorder(Color.white.opacity(0.85), lineWidth: 2))
+          .overlay(
+            Text("\(index)")
+              .font(.system(size: 12, weight: .bold, design: .rounded))
+              .foregroundStyle(.white)
+          )
       }
     }
-    .padding(Theme.Space.card)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .cardSurface()
+    .frame(width: 26)
+    .accessibilityHidden(true)
+  }
+
+  /// 虚线「加一个地点」行
+  private func addSpotRow(day: Int) -> some View {
+    Button {
+      editing = SpotDraft(day: day)
+    } label: {
+      HStack(spacing: 8) {
+        Image(systemName: "plus")
+          .font(.system(size: 13, weight: .semibold))
+        Text("加一个地点")
+          .font(Theme.Font.body.weight(.medium))
+        Spacer(minLength: 0)
+      }
+      .foregroundStyle(Theme.brand)
+      .padding(.horizontal, 14)
+      .frame(height: 46)
+      .background(
+        RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+          .fill(Theme.card.opacity(0.55))
+      )
+      .overlay(
+        RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+          .strokeBorder(style: StrokeStyle(lineWidth: 1, dash: [5, 4]))
+          .foregroundStyle(Theme.brand.opacity(0.40))
+      )
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+    .accessibilityLabel("在\(dayTitle(day))加一个地点")
+    .listRowBackground(Color.clear)
+    .listRowSeparator(.hidden)
+    .listRowInsets(EdgeInsets(top: 8, leading: Theme.Space.page, bottom: 8, trailing: Theme.Space.page))
   }
 
   /* ---------- 范围 ---------- */
 
   private var scopeBar: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 8) {
-        ForEach(model.trips) { item in
-          scopeChip(item.name, value: item.id)
-        }
+    ChipRail {
+      ForEach(model.trips) { item in
+        Chip(
+          title: item.name.isEmpty ? "未命名" : item.name,
+          selected: tripId == item.id,
+          action: {
+            scope = item.id
+            selectedDay = nil
+          }
+        )
       }
-      .padding(.horizontal, Theme.Space.page)
-      .padding(.vertical, 2)
     }
-  }
-
-  private func scopeChip(_ title: String, value: String) -> some View {
-    let on = tripId == value
-    return Button {
-      withAnimation(.snappy(duration: 0.2)) { scope = value }
-    } label: {
-      Text(title)
-        .font(Theme.Font.caption.weight(on ? .semibold : .regular))
-        .foregroundStyle(on ? Color.white : Theme.muted)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(on ? Theme.accentFill : Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(on ? Color.clear : Theme.line, lineWidth: 0.8))
-    }
-    .buttonStyle(.plain)
   }
 
   /* ---------- 空态 ---------- */
 
   private func prompt(_ title: String, _ detail: String, _ icon: String) -> some View {
-    VStack(spacing: 8) {
-      Image(systemName: icon)
-        .font(.system(size: 28))
-        .foregroundStyle(Theme.faint)
-      Text(title)
-        .font(Theme.Font.headline)
-        .foregroundStyle(Theme.ink)
-      Text(detail)
-        .font(Theme.Font.caption)
-        .foregroundStyle(Theme.muted)
-        .multilineTextAlignment(.center)
-    }
-    .frame(maxWidth: .infinity)
-    .padding(.vertical, 30)
+    EmptyState(
+      title: title,
+      message: detail,
+      actionTitle: nil,
+      systemImage: icon
+    )
     .listRowBackground(Color.clear)
     .listRowSeparator(.hidden)
   }
 
   /* ---------- 日期标签 ---------- */
 
-  private func dayLabel(_ day: Int) -> String {
-    guard day != SpotPlan.unplanned else { return "待规划" }
-    guard let start = trip?.start, !start.isEmpty,
-          let text = TripClock.addingDays(day - 1, to: start),
-          let date = TripClock.parse(text) else { return "第 \(day) 天" }
-    return "第 \(day) 天 · " + date.formatted(.dateTime.month().day())
+  private func dayTitle(_ day: Int) -> String {
+    day == SpotPlan.unplanned ? "待规划" : "第 \(day) 天"
+  }
+
+  private func dayDateText(_ day: Int) -> String? {
+    guard day > 0, let start = trip?.start, !start.isEmpty else { return nil }
+    return TripClock.addingDays(day - 1, to: start)
+  }
+
+  private func dayShort(_ day: Int) -> String {
+    guard let text = dayDateText(day) else { return "" }
+    let parts = text.split(separator: "-")
+    guard parts.count == 3 else { return text }
+    return "\(parts[1]).\(parts[2])"
+  }
+
+  private func dayWeekday(_ day: Int) -> String {
+    guard let text = dayDateText(day), let date = TripClock.parse(text) else { return "" }
+    return date.formatted(.dateTime.weekday(.abbreviated))
   }
 
   private func numbered(_ list: [SpotView]) -> [NumberedSpot] {
@@ -400,8 +531,7 @@ private struct SpotEditorSheet: View {
     draft.lng = Double(lngText.trimmingCharacters(in: .whitespaces))
     draft.price = Double(priceText.trimmingCharacters(in: .whitespaces))
 
-    /* 同一条行程里地点名不重复（网页版也是这个口径），
-       在这里挡比让 model 静默返回空串好 —— 至少看得见原因 */
+    /* 同一条行程里地点名不重复（网页版也是这个口径） */
     if SpotPlan.contains(name: draft.trimmedName, in: model.spots(in: tripId),
                          except: isNew ? "" : draft.id) {
       error = "「\(draft.trimmedName)」已经在这趟行程里了"

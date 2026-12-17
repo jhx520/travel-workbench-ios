@@ -5,9 +5,9 @@ import TravelKit
  * LedgerView —— 记账
  *
  * 结构上跟网页版预算页对齐：顶部圈定范围（全部 / 某趟），
- * 中间一条合计，下面按日期倒序的支出流水。
- * 交互上全部用系统原生的：List 的 swipeActions 删除、sheet 记账、Form 输入。
- * 自绘只出现在「分类色点」和「预算进度条」这种没有系统对应物的地方。
+ * 中间一条合计（大数字 + 分类堆叠条 / 预算进度），
+ * 下面按日期倒序的支出流水。
+ * 交互全部系统原生：List 的 swipeActions 删除、sheet 记账。
  * ============================================================ */
 
 struct LedgerView: View {
@@ -54,7 +54,7 @@ struct LedgerView: View {
       List {
         Section {
           scopeBar
-            .listRowInsets(EdgeInsets(top: 4, leading: 0, bottom: 8, trailing: 0))
+            .listRowInsets(EdgeInsets(top: 2, leading: 0, bottom: 4, trailing: 0))
             .listRowBackground(Color.clear)
             .listRowSeparator(.hidden)
 
@@ -66,46 +66,42 @@ struct LedgerView: View {
 
         if bills.isEmpty {
           Section {
-            emptyState
-              .listRowBackground(Color.clear)
-              .listRowSeparator(.hidden)
+            SurfaceCard(padding: 4) {
+              EmptyState(
+                title: "这一趟还没有账单",
+                message: "点右上角 + 记一笔，金额按勾选的参与人平摊。",
+                actionTitle: "记第一笔",
+                action: { adding = true }
+              )
+            }
+            .listRowInsets(EdgeInsets(top: 4, leading: Theme.Space.page, bottom: 8, trailing: Theme.Space.page))
+            .listRowBackground(Color.clear)
+            .listRowSeparator(.hidden)
           }
         } else {
           ForEach(days) { day in
             Section {
               ForEach(day.bills) { bill in
-                BillRow(bill: bill, amount: model.amountInBase(bill),
-                        categoryColor: Color(hexString: BillCategory.colorHex(of: bill.category, in: categories)),
-                        payerName: name(of: bill.payer))
-                  .listRowBackground(Theme.card)
-                  .listRowInsets(EdgeInsets(top: 10, leading: Theme.Space.card,
-                                            bottom: 10, trailing: Theme.Space.card))
-                  .swipeActions(edge: .trailing, allowsFullSwipe: true) {
-                    Button(role: .destructive) {
-                      Task { await model.deleteBill(id: bill.id) }
-                    } label: {
-                      Label("删除", systemImage: "trash")
-                    }
-                  }
+                billRow(bill)
               }
             } header: {
-              HStack {
-                Text(AppDate.display(day.date))
-                Spacer()
-                Text(Money.yuan(cents: Int((day.bills.reduce(0.0) { $0 + model.amountInBase($1) } * 100).rounded())))
-              }
-              .font(Theme.Font.tiny)
-              .foregroundStyle(Theme.muted)
-              .textCase(nil)
+              dayHeader(day)
             }
           }
         }
       }
       .listStyle(.insetGrouped)
       .scrollContentBackground(.hidden)
-      .background(Theme.canvas)
-      .navigationTitle("记账")
+      .background(PaperBackdrop())
+      .navigationBarTitleDisplayMode(.inline)
       .toolbar {
+        ToolbarItem(placement: .principal) {
+          Text("记账")
+            .font(Theme.Font.displayS)
+            .foregroundStyle(Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.8)
+        }
         ToolbarItem(placement: .topBarLeading) {
           Button {
             settling = true
@@ -139,88 +135,78 @@ struct LedgerView: View {
   }
 
   /* ---------- 顶部范围选择 ---------- */
-  private var scopeBar: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 8) {
-        scopeChip(title: "全部", value: "")
-        ForEach(model.trips) { trip in
-          scopeChip(title: trip.name, value: trip.id)
-        }
-      }
-      .padding(.horizontal, Theme.Space.page)
-      .padding(.vertical, 2)
-    }
-  }
 
-  private func scopeChip(title: String, value: String) -> some View {
-    let on = scope == value
-    return Button {
-      withAnimation(.snappy(duration: 0.2)) { scope = value }
-    } label: {
-      Text(title)
-        .font(Theme.Font.caption.weight(on ? .semibold : .regular))
-        .foregroundStyle(on ? Color.white : Theme.muted)
-        .padding(.horizontal, 14)
-        .padding(.vertical, 7)
-        .background(on ? Theme.accentFill : Theme.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(on ? Color.clear : Theme.line, lineWidth: 0.8))
+  private var scopeBar: some View {
+    ChipRail {
+      Chip(title: "全部", selected: scope.isEmpty, action: { scope = "" })
+      ForEach(model.trips) { trip in
+        Chip(
+          title: trip.name.isEmpty ? "未命名" : trip.name,
+          selected: scope == trip.id,
+          action: { scope = trip.id }
+        )
+      }
     }
-    .buttonStyle(.plain)
   }
 
   /* ---------- 合计卡 ---------- */
-  private var summaryCard: some View {
-    VStack(alignment: .leading, spacing: 12) {
-      HStack(alignment: .firstTextBaseline, spacing: 6) {
-        Text(Money.yuan(cents: Int((total * 100).rounded())))
-          .font(.system(size: 30, weight: .bold, design: .rounded))
-          .foregroundStyle(Theme.ink)
-        Text("合计")
-          .font(Theme.Font.caption)
-          .foregroundStyle(Theme.muted)
-        Spacer()
-        Text("\(bills.count) 笔")
-          .font(Theme.Font.caption)
-          .foregroundStyle(Theme.muted)
-      }
 
-      if let trip = scopedTrip {
-        budgetLine(trip)
-      } else {
-        moneyStructure
+  private var summaryCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .firstTextBaseline, spacing: 8) {
+          Text("合计支出")
+            .font(Theme.Font.eyebrow)
+            .tracking(0.8)
+            .foregroundStyle(Theme.muted)
+          Spacer(minLength: 8)
+          Text("\(bills.count) 笔")
+            .font(Theme.Font.number(.caption, weight: .semibold))
+            .foregroundStyle(Theme.muted)
+        }
+
+        AmountText(
+          text: Money.yuan(cents: Int((total * 100).rounded())),
+          font: Theme.Font.number(.largeTitle, weight: .bold)
+        )
+
+        if let trip = scopedTrip {
+          budgetLine(trip)
+        } else {
+          moneyStructure
+        }
       }
     }
-    .padding(Theme.Space.card)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .cardSurface()
   }
 
   /// 指定行程时显示预算进度
   @ViewBuilder
   private func budgetLine(_ trip: TripView) -> some View {
     if trip.budget > 0 {
+      let over = total > trip.budget
       let pct = min(1, total / max(1, trip.budget))
-      VStack(alignment: .leading, spacing: 6) {
-        HStack {
+      VStack(alignment: .leading, spacing: 8) {
+        ProgressBar(
+          value: pct,
+          height: 7,
+          colors: over ? [Color(hex: 0xF2994A), Color(hex: 0xE8608F)] : [Theme.brandFill, Theme.teal]
+        )
+        HStack(spacing: 8) {
           Text("预算 \(Money.yuanShort(cents: Int((trip.budget * 100).rounded())))")
-          Spacer()
-          Text(total > trip.budget ? "超支 \(Money.yuanShort(cents: Int(((total - trip.budget) * 100).rounded())))"
-                                   : "还剩 \(Money.yuanShort(cents: Int(((trip.budget - total) * 100).rounded())))")
-            .foregroundStyle(total > trip.budget ? Theme.red : Theme.green)
+            .font(Theme.Font.caption)
+            .foregroundStyle(Theme.muted)
+          Spacer(minLength: 8)
+          Text(over
+               ? "已超支 \(Money.yuanShort(cents: Int(((total - trip.budget) * 100).rounded())))"
+               : "还剩 \(Money.yuanShort(cents: Int(((trip.budget - total) * 100).rounded())))")
+            .font(Theme.Font.caption.weight(.semibold))
+            .foregroundStyle(over ? Theme.red : Theme.green)
         }
-        .font(Theme.Font.tiny)
-        .foregroundStyle(Theme.muted)
-
-        GeometryReader { geo in
-          ZStack(alignment: .leading) {
-            Capsule().fill(Theme.hover)
-            Capsule()
-              .fill(total > trip.budget ? Theme.red : Theme.accentFill)
-              .frame(width: geo.size.width * pct)
-          }
-        }
-        .frame(height: 7)
       }
+    } else {
+      Text("这趟还没设预算")
+        .font(Theme.Font.caption)
+        .foregroundStyle(Theme.muted)
     }
   }
 
@@ -232,51 +218,93 @@ struct LedgerView: View {
       .sorted { $0.amount > $1.amount }
     let top = Array(rows.prefix(4))
 
-    return VStack(alignment: .leading, spacing: 8) {
-      GeometryReader { geo in
-        HStack(spacing: 2) {
+    return VStack(alignment: .leading, spacing: 10) {
+      if top.isEmpty {
+        EmptyView()
+      } else {
+        GeometryReader { geo in
+          HStack(spacing: 2) {
+            ForEach(top) { row in
+              let share = total > 0 ? row.amount / total : 0
+              Rectangle()
+                .fill(Color(hexString: BillCategory.colorHex(of: row.name, in: categories)))
+                .frame(width: max(CGFloat(3), geo.size.width * share))
+            }
+          }
+          .clipShape(Capsule())
+        }
+        .frame(height: 8)
+        .accessibilityHidden(true)
+
+        HStack(spacing: 12) {
           ForEach(top) { row in
             let share = total > 0 ? row.amount / total : 0
-            Rectangle()
-              .fill(Color(hexString: BillCategory.colorHex(of: row.name, in: categories)))
-              .frame(width: max(CGFloat(2), geo.size.width * share))
+            HStack(spacing: 5) {
+              Circle()
+                .fill(Color(hexString: BillCategory.colorHex(of: row.name, in: categories)))
+                .frame(width: 7, height: 7)
+                .accessibilityHidden(true)
+              Text(row.name)
+                .font(Theme.Font.tiny)
+                .foregroundStyle(Theme.muted)
+              Text("\(Int((share * 100).rounded()))%")
+                .font(Theme.Font.number(.caption2, weight: .semibold))
+                .foregroundStyle(Theme.faint)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
           }
+          Spacer(minLength: 0)
         }
-        .clipShape(Capsule())
-      }
-      .frame(height: 7)
-
-      HStack(spacing: 12) {
-        ForEach(top) { row in
-          HStack(spacing: 5) {
-            Circle()
-              .fill(Color(hexString: BillCategory.colorHex(of: row.name, in: categories)))
-              .frame(width: 6, height: 6)
-            Text(row.name)
-              .font(Theme.Font.tiny)
-              .foregroundStyle(Theme.muted)
-          }
-        }
-        Spacer(minLength: 0)
       }
     }
   }
 
-  private var emptyState: some View {
-    VStack(spacing: 10) {
-      Image(systemName: "yensign.circle")
-        .font(.system(size: 30))
-        .foregroundStyle(Theme.faint)
-      Text("还没有支出记录")
+  /* ---------- 流水行 ---------- */
+
+  private func billRow(_ bill: BillView) -> some View {
+    BillRow(
+      bill: bill,
+      amount: model.amountInBase(bill),
+      categoryColor: Color(hexString: BillCategory.colorHex(of: bill.category, in: categories)),
+      payerName: name(of: bill.payer)
+    )
+    .listRowBackground(Theme.card)
+    .listRowInsets(EdgeInsets(top: 10, leading: Theme.Space.card,
+                              bottom: 10, trailing: Theme.Space.card))
+    .swipeActions(edge: .trailing, allowsFullSwipe: true) {
+      Button(role: .destructive) {
+        Task { await model.deleteBill(id: bill.id) }
+      } label: {
+        Label("删除", systemImage: "trash")
+      }
+    }
+  }
+
+  private func dayHeader(_ day: BillDay) -> some View {
+    let sum = day.bills.reduce(0.0) { $0 + model.amountInBase($1) }
+    return HStack(alignment: .firstTextBaseline, spacing: 6) {
+      Text(AppDate.display(day.date))
         .font(Theme.Font.headline)
         .foregroundStyle(Theme.ink)
-      Text("点右上角 + 记一笔，金额按勾选的参与人平摊")
-        .font(Theme.Font.caption)
-        .foregroundStyle(Theme.muted)
-        .multilineTextAlignment(.center)
+      if let weekday = weekday(day.date) {
+        Text(weekday)
+          .font(Theme.Font.caption)
+          .foregroundStyle(Theme.muted)
+      }
+      Spacer(minLength: 8)
+      Text(Money.yuan(cents: Int((sum * 100).rounded())))
+        .font(Theme.Font.number(.footnote, weight: .semibold))
+        .foregroundStyle(Theme.ink2)
     }
-    .frame(maxWidth: .infinity)
-    .padding(.vertical, 40)
+    .textCase(nil)
+    .padding(.top, 6)
+    .accessibilityElement(children: .combine)
+  }
+
+  private func weekday(_ text: String) -> String? {
+    guard let date = AppDate.date(text) else { return nil }
+    return date.formatted(.dateTime.weekday(.abbreviated))
   }
 
   private func name(of companionId: String) -> String {
@@ -316,23 +344,20 @@ struct BillRow: View {
   }
 
   var body: some View {
-    HStack(spacing: 11) {
-      Circle()
-        .fill(categoryColor.opacity(0.16))
-        .frame(width: 34, height: 34)
-        .overlay(
-          Circle()
-            .fill(categoryColor)
-            .frame(width: 8, height: 8)
-        )
+    HStack(spacing: 12) {
+      CategorySquircle(
+        symbol: BillCategory.symbol(for: bill.category),
+        color: categoryColor,
+        size: 38
+      )
 
-      VStack(alignment: .leading, spacing: 2) {
+      VStack(alignment: .leading, spacing: 3) {
         Text(bill.title)
-          .font(Theme.Font.body)
+          .font(Theme.Font.body.weight(.medium))
           .foregroundStyle(Theme.ink)
           .lineLimit(1)
         Text(subtitle)
-          .font(Theme.Font.tiny)
+          .font(Theme.Font.caption)
           .foregroundStyle(Theme.muted)
           .lineLimit(1)
       }
@@ -340,9 +365,10 @@ struct BillRow: View {
       Spacer(minLength: 6)
 
       VStack(alignment: .trailing, spacing: 2) {
-        Text(Money.yuan(cents: Int((amount * 100).rounded())))
-          .font(Theme.Font.mono)
-          .foregroundStyle(Theme.ink)
+        AmountText(
+          text: Money.yuan(cents: Int((amount * 100).rounded())),
+          font: Theme.Font.number(.subheadline, weight: .bold)
+        )
         if isForeign {
           let meta = Currency.info(bill.currency)
           Text(meta.symbol + String(format: "%.\(meta.decimals)f", bill.amount))
@@ -351,6 +377,7 @@ struct BillRow: View {
         }
       }
     }
+    .accessibilityElement(children: .combine)
   }
 
   private var subtitle: String {

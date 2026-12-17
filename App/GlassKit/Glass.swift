@@ -2,18 +2,17 @@ import SwiftUI
 import TravelKit
 
 /* ============================================================
- * Glass —— 玻璃层
+ * Glass —— 玻璃层 + 卡片层
  *
  * 设计原则（写死在代码里，防止以后越用越糊）：
- *   1. 玻璃只用于「浮在内容之上」的控制层：tab bar、浮动按钮、sheet 顶栏；
- *      内容卡片用纯色，整屏玻璃会把对比度拉垮，也吃性能。
+ *   1. 玻璃只用于「浮在内容之上」的控制层：tab bar、浮动按钮、快加条、
+ *      地图图例、sheet 顶栏；内容卡片用纯色 + 阴影，整屏玻璃会把对比度
+ *      拉垮，也吃性能。
  *   2. 每屏玻璃层不超过 3 层。
  *   3. iOS 26 走系统 .glassEffect；iOS 18 走这里的降级实现。
  *      降级态才是主设计 —— 别按真玻璃的效果定稿。
  *
  * 编译开关 LIQUID_GLASS 由 project.yml 的 OTHER_SWIFT_FLAGS 注入。
- * 默认关闭：Xcode 16（iOS 18 SDK）不认识 glassEffect 符号，硬写会编译失败；
- * 用 Xcode 26 构建时再打开，代码本身不用改。
  * ============================================================ */
 
 extension View {
@@ -39,15 +38,66 @@ extension View {
     #endif
   }
 
-  /// 内容卡片：不是玻璃，是纯色 + 一层极轻的描边
+  /// 内容卡片：纯色 + 双层阴影 + 发丝边（绝不用玻璃）
   func cardSurface(cornerRadius: CGFloat = Theme.Radius.card) -> some View {
     self
       .background(Theme.card)
       .clipShape(RoundedRectangle(cornerRadius: cornerRadius, style: .continuous))
       .overlay(
         RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-          .strokeBorder(Theme.line, lineWidth: 0.8)
+          .strokeBorder(Theme.ink.opacity(0.05), lineWidth: 0.5)
       )
+      .modifier(CardElevation())
+  }
+
+  /// 按档位加阴影（深色自动收敛）
+  func elevation(_ level: Theme.Elevation) -> some View {
+    modifier(ElevationModifier(level: level))
+  }
+}
+
+/* ---------- 阴影档位 ----------
+   浅色：card = 近影 .04 + 远影 .12；hero = 单层大远影 .26；floating = .20
+   深色：去掉近影，只留一层更淡的远影（纯黑在墨夜底上只会糊成一块） */
+struct CardElevation: ViewModifier {
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    if scheme == .dark {
+      content.shadow(color: .black.opacity(0.30), radius: 14, x: 0, y: 8)
+    } else {
+      content
+        .shadow(color: .black.opacity(0.04), radius: 2, x: 0, y: 1)
+        .shadow(color: .black.opacity(0.12), radius: 26, x: 0, y: 10)
+    }
+  }
+}
+
+struct ElevationModifier: ViewModifier {
+  let level: Theme.Elevation
+  @Environment(\.colorScheme) private var scheme
+
+  func body(content: Content) -> some View {
+    switch level {
+    case .none:
+      content
+    case .card:
+      content.modifier(CardElevation())
+    case .hero:
+      content.shadow(
+        color: .black.opacity(scheme == .dark ? 0.42 : 0.26),
+        radius: 32,
+        x: 0,
+        y: 18
+      )
+    case .floating:
+      content.shadow(
+        color: .black.opacity(scheme == .dark ? 0.38 : 0.20),
+        radius: 26,
+        x: 0,
+        y: 10
+      )
+    }
   }
 }
 
@@ -57,6 +107,7 @@ extension View {
 struct FallbackGlass<S: InsettableShape>: ViewModifier {
   let shape: S
   let tint: Color?
+  @Environment(\.colorScheme) private var scheme
 
   func body(content: Content) -> some View {
     content
@@ -64,12 +115,16 @@ struct FallbackGlass<S: InsettableShape>: ViewModifier {
         ZStack {
           shape.fill(.ultraThinMaterial)
           if let tint {
-            shape.fill(tint.opacity(0.35))
+            shape.fill(tint.opacity(scheme == .dark ? 0.28 : 0.30))
           }
           // 镜面高光：只在左上角出现，模拟光从上方来
           shape.fill(
             LinearGradient(
-              colors: [.white.opacity(0.45), .white.opacity(0.06), .clear],
+              colors: [
+                .white.opacity(scheme == .dark ? 0.22 : 0.45),
+                .white.opacity(0.05),
+                .clear
+              ],
               startPoint: .topLeading,
               endPoint: .bottomTrailing
             )
@@ -80,14 +135,17 @@ struct FallbackGlass<S: InsettableShape>: ViewModifier {
       .overlay {
         shape.strokeBorder(
           LinearGradient(
-            colors: [.white.opacity(0.55), .white.opacity(0.12)],
+            colors: [
+              .white.opacity(scheme == .dark ? 0.30 : 0.55),
+              .white.opacity(0.10)
+            ],
             startPoint: .topLeading,
             endPoint: .bottomTrailing
           ),
           lineWidth: 0.8
         )
       }
-      .shadow(color: .black.opacity(0.10), radius: 18, x: 0, y: 8)
+      .shadow(color: .black.opacity(scheme == .dark ? 0.30 : 0.12), radius: 16, x: 0, y: 8)
   }
 }
 
@@ -97,7 +155,7 @@ struct FallbackGlass<S: InsettableShape>: ViewModifier {
 struct GlassPill: View {
   let title: String
   var systemImage: String? = nil
-  var tint: Color = Theme.accentFill
+  var tint: Color = Theme.brand
   var action: () -> Void
 
   var body: some View {
@@ -106,35 +164,43 @@ struct GlassPill: View {
         if let systemImage {
           Image(systemName: systemImage).font(.system(size: 15, weight: .semibold))
         }
-        Text(title).font(Theme.Font.headline)
+        Text(title).font(Theme.Font.body.weight(.semibold))
       }
       .foregroundStyle(tint)
-      .padding(.horizontal, 18)
-      .padding(.vertical, 12)
+      .padding(.horizontal, 14)
+      .frame(minHeight: 44)
       .glassSurface(in: Capsule(), tint: tint, interactive: true)
     }
     .buttonStyle(.plain)
   }
 }
 
-/// 状态胶囊（进行中 / 待出发 / 已完成）
+/// 状态胶囊（进行中 / 待出发 / 已完成）—— 圆点 + 文字，不只靠颜色
 struct StatusPill: View {
   let status: TripStatus
 
-  private var colors: (fg: Color, bg: Color) {
+  private var colors: (fg: Color, bg: Color, dot: Color) {
     switch status {
-    case .ongoing: return (Theme.green, Theme.greenSoft)
-    case .planned: return (Theme.accentFill, Theme.accentSoft)
-    case .completed: return (Theme.muted, Theme.hover)
+    case .ongoing: return (Theme.green, Theme.greenSoft, Theme.green)
+    case .planned: return (Theme.brand, Theme.brandSoft, Theme.brand)
+    case .completed: return (Theme.muted, Theme.hover, Theme.faint)
     }
   }
 
   var body: some View {
-    Text(status.label)
-      .font(Theme.Font.tiny)
-      .foregroundStyle(colors.fg)
-      .padding(.horizontal, 9)
-      .padding(.vertical, 4)
-      .background(colors.bg, in: Capsule())
+    HStack(spacing: 4) {
+      Circle()
+        .fill(colors.dot)
+        .frame(width: 5, height: 5)
+        .accessibilityHidden(true)
+      Text(status.label)
+        .font(Theme.Font.tiny)
+        .foregroundStyle(colors.fg)
+    }
+    .padding(.horizontal, 8)
+    .padding(.vertical, 4)
+    .background(colors.bg, in: Capsule())
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel("状态：\(status.label)")
   }
 }

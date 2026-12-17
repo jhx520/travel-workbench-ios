@@ -16,20 +16,25 @@ app-dev/
 ├─ App/                     # SwiftUI 应用
 │  ├─ TravelApp.swift       # @main
 │  ├─ Info.plist            # ATS 放开明文（局域网 http）、手机竖屏 / iPad 四方向
-│  ├─ Design/Theme.swift    # 设计 token，色值沿用 site/css/style.css
-│  ├─ GlassKit/Glass.swift  # 玻璃层：iOS 26 原生 / iOS 18 降级
+│  ├─ Design/Theme.swift    # 设计 token v2「山径手账」：暖纸底 / 晨雾渐变 / 宋体 Display / 圆体数字
+│  ├─ Design/Components/    # v2 组件库：CoverView(封面兜底+等高线) / SurfaceCard / Progress / Chips / Cards / Controls
+│  ├─ GlassKit/Glass.swift  # 玻璃层：iOS 26 原生 / iOS 18 降级；cardSurface / elevation
 │  ├─ Assets.xcassets/      # AppIcon（网页版 favicon 重画）+ AppMark
 │  ├─ Net/
 │  │  ├─ APIClient.swift    # Cookie 会话 + ETag 304 + 409 冲突
 │  │  ├─ AppModel.swift     # 会话 / 数据 / 同步状态
 │  │  └─ Mutations.swift    # 写入路径：改本地 doc → push()
-│  ├─ Support/AppDate.swift # DatePicker ↔ "yyyy-MM-dd"（本地时区）
+│  ├─ Support/
+│  │  ├─ AppDate.swift      # DatePicker ↔ "yyyy-MM-dd"（本地时区）
+│  │  ├─ CategoryStyle.swift # 账单分类 → SF Symbol
+│  │  └─ ImageCache.swift   # 远程封面：actor 内存缓存 + ImageIO 降采样
 │  └─ Features/
-│     ├─ Login/LoginView.swift
-│     ├─ Root/RootView.swift      # 5 个 tab + 我的
-│     ├─ Trips/TripsView.swift    # 行程列表 / 卡 / 详情
-│     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细
-│     ├─ Trips/TripSheetView.swift   # 行程单导出（ImageRenderer → PNG）
+│     ├─ Login/LoginView.swift    # 晨雾渐变 + 等高线；iPad 左右分栏
+│     ├─ Root/RootView.swift      # 5 个 tab + 我的（卡片化）
+│     ├─ Trips/TripsView.swift    # 行程列表：Hero 卡 + 筛选胶囊 + 行卡；iPad 分栏
+│     ├─ Trips/TripDetailView.swift  # 行程详情：封面 Hero / 三格统计 / 预算环 / 结算 / 同行人
+│     ├─ Trips/TripEditorView.swift  # 新建 / 编辑 + 同行人明细（卡片式表单）
+│     ├─ Trips/TripSheetView.swift   # 行程单导出（ImageRenderer → PNG；纸面固定 720 浅色）
 │     ├─ Spots/SpotsView.swift       # 规划：地点按天排布 + 当天内排序（iPad 右栏常驻地图）
 │     ├─ Spots/TripRouteSheet.swift  # 路线页外壳 + TripRouteMap（地图本体，可嵌入）
 │     ├─ Spots/DrivingRoutes.swift   # MKDirections 驾车路径：串行 + 限速降级 + 缓存
@@ -52,11 +57,15 @@ app-dev/
 │  │  ├─ TripClock.swift    # 天数 / 第几天
 │  │  ├─ Money.swift        # 分 <-> 元
 │  │  ├─ UID.swift          # id 生成（与网页版同约定）
+│  │  ├─ CoverPalette.swift # 封面兜底色板：按名字确定性取 8 组之一（同网页版 hash）
 │  │  ├─ DiskStore.swift    # 本地快照：整份 payload + base 落盘
 │  │  └─ PayloadMerge.swift # 三方合并（409 之后用）
 │  └─ Tests/TravelKitTests/ # 写入 / 落盘 / 合并 / 结算 / 币种
 ├─ project.yml              # XcodeGen 工程描述（不手写 .pbxproj）
 ├─ codemagic.yaml           # 云构建：出未签名 IPA
+├─ docs/
+│  ├─ design-v2.md          # 设计 v2 方案（S1→S6 实施清单）
+│  └─ design-v2.html        # 视觉稿
 └─ scripts/
    ├─ push.sh               # 推送重试（SSH 443）
    ├─ make_icon.py          # 按 favicon.svg 重画 AppIcon（1024）+ AppMark
@@ -87,6 +96,16 @@ app-dev/
 - [x] 行程单导出：离屏渲染成长图，对外版/内部版两套，走系统分享面板
 - [x] App 名「山外山」+ 图标按网页版 favicon 重画；登录页与启动页用同一个标记
 - [x] Dynamic Type：字体全部换成文本样式（固定字号不跟系统放大）；图标按钮补朗读标签
+
+设计 v2「山径手账」（方案见 `docs/design-v2.md`，S1→S6 已落地）：
+
+- [x] Theme v2 token：暖纸底 `#F7F6F2`、晨雾渐变 `#2F6FED → #3E86F6 → #17B8A6`、宋体 Display 三轨字阶、圆体等宽数字
+- [x] 组件库 `Design/Components/`：封面兜底（8 组渐变 + 等高线）、SurfaceCard / SectionHeader / EmptyState、ProgressRing/Bar/StatTile、Chip/ChipRail/DayRail、HeroTripCard/TripRowCard、PrimaryButton/GlassIconButton/GlassBar
+- [x] 逐屏换皮：行程列表 / 详情 / 规划 / 路线地图 / 记账 / 记一笔 / 结算 / 准备 / 登录 / 我的 / 行程单预览 / 新建编辑行程
+- [x] 封面：远程图走 `ImageCache` actor + ImageIO 降采样（缩略 400px / 大图 1400px），`data:` 只解一次，兜底只画不写回
+- [x] 玻璃只给浮动层（tab bar、玻璃圆钮、快加条、地图图例、sheet 头）；卡片 = 纯色 + 双层阴影 + 发丝边
+- [x] 深浅色：`CardElevation` / `ElevationModifier` / `FallbackGlass` / `PaperBackdrop` 按 colorScheme 收敛
+- [x] 无障碍：状态/待定位/超支带文字不只靠颜色、命中区 ≥ 44、装饰 `accessibilityHidden`、Reduce Motion 分支
 
 没做：后台刷新与远程推送（免费账号没有 APNs）。
 

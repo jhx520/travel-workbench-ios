@@ -4,8 +4,8 @@ import TravelKit
 /* ============================================================
  * AddBillSheet —— 记一笔
  *
- * 用系统 Form，不自己搭表单：金额键盘、日期滚轮、Picker 这些
- * 原生控件的肌肉记忆是自绘不出来的。
+ * 自定义版面（大金额 + 分类网格 + 底部渐变保存），不再用 Form：
+ * 金额键盘、DatePicker、菜单 Picker 仍是系统控件。
  *
  * 一个容易被忽略的正确性问题：参与人的**顺序**。
  * 结算把余数分给名单前面的人（¥100 三人 → 34/33/33），
@@ -27,6 +27,7 @@ struct AddBillSheet: View {
   @State private var payer = ""
   @State private var error: String? = nil
   @State private var saving = false
+  @ScaledMetric(relativeTo: .largeTitle) private var amountSize: CGFloat = 40
 
   init(presetTripId: String) {
     _tripId = State(initialValue: presetTripId)
@@ -56,102 +57,47 @@ struct AddBillSheet: View {
 
   var body: some View {
     NavigationStack {
-      Form {
-        Section {
-          HStack(alignment: .firstTextBaseline, spacing: 8) {
-            Text(Currency.info(currency).symbol)
-              .font(Theme.Font.title)
-              .foregroundStyle(Theme.muted)
-            TextField("0", text: $amountText)
-              .font(.system(size: 32, weight: .semibold, design: .rounded))
-              .keyboardType(.decimalPad)
-              .onChange(of: amountText) { _, newValue in
-                /* 只留数字和一个小数点，粘贴进来的「1,200 元」也能救回来 */
-                let cleaned = newValue.filter { $0.isNumber || $0 == "." || $0 == "," }
-                if cleaned != newValue { amountText = cleaned }
-              }
-          }
-          .padding(.vertical, 4)
-
-          if currency != model.baseCurrency && amountValue > 0 {
-            Text("≈ \(Money.yuan(cents: Int((converted * 100).rounded()))) · 1 \(currency) = \(String(format: "%.4g", Currency.rate(currency, model.rates))) 元")
-              .font(Theme.Font.tiny)
-              .foregroundStyle(Theme.muted)
-          }
-        } header: {
-          Text("金额")
-        }
-
-        Section("分类") {
-          LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
-            ForEach(categories) { item in
-              categoryChip(item)
+      ScrollView {
+        VStack(spacing: 14) {
+          amountCard
+          categoryCard
+          detailCard
+          if !crew.isEmpty { crewCard }
+          noteCard
+          if let error {
+            HStack(spacing: 6) {
+              Image(systemName: "exclamationmark.triangle.fill")
+                .font(.system(size: 12, weight: .semibold))
+              Text(error)
+                .font(Theme.Font.caption)
             }
+            .foregroundStyle(Theme.red)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .accessibilityElement(children: .combine)
           }
-          .padding(.vertical, 4)
-        }
-
-        Section {
-          DatePicker("日期", selection: $date, displayedComponents: .date)
-            .environment(\.locale, Locale(identifier: "zh_CN"))
-
-          Picker("币种", selection: $currency) {
-            ForEach(Currency.all) { info in
-              Text("\(info.code) · \(info.name)").tag(info.code)
-            }
+          PrimaryButton(
+            title: "保存",
+            systemImage: "checkmark",
+            isLoading: saving,
+            isEnabled: amountValue > 0
+          ) {
+            Task { await save() }
           }
-
-          Picker("行程", selection: $tripId) {
-            Text("不记入行程").tag("")
-            ForEach(model.trips) { trip in
-              Text(trip.name).tag(trip.id)
-            }
-          }
+          .padding(.top, 4)
         }
-
-        if !crew.isEmpty {
-          Section {
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 84), spacing: 8)], spacing: 8) {
-              ForEach(crew) { person in
-                crewChip(person)
-              }
-            }
-            .padding(.vertical, 4)
-
-            Picker("付款人", selection: $payer) {
-              ForEach(crew.filter { selected.contains($0.id) }) { person in
-                Text(person.name).tag(person.id)
-              }
-            }
-          } header: {
-            Text("谁花的")
-          } footer: {
-            Text("金额按勾选的 \(max(1, participantIds.count)) 人平摊；只有自己花的就只勾自己。")
-          }
-        }
-
-        Section {
-          TextField("说明，例如：晚餐", text: $note)
-            .submitLabel(.done)
-        }
-
-        if let error {
-          Section {
-            Text(error)
-              .font(Theme.Font.caption)
-              .foregroundStyle(Theme.red)
-          }
-        }
+        .padding(.horizontal, Theme.Space.page)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
       }
+      .background(PaperBackdrop())
+      .scrollDismissesKeyboard(.interactively)
       .navigationTitle("记一笔")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
           Button("取消") { dismiss() }
-        }
-        ToolbarItem(placement: .confirmationAction) {
-          Button("保存") { Task { await save() } }
-            .disabled(amountValue <= 0 || saving)
         }
       }
       .onAppear(perform: prepare)
@@ -159,52 +105,215 @@ struct AddBillSheet: View {
     }
   }
 
-  /* ---------- 组件 ---------- */
+  /* ---------- 金额 ---------- */
 
-  private func categoryChip(_ item: BillCategory) -> some View {
+  private var amountCard: some View {
+    SurfaceCard {
+      VStack(spacing: 4) {
+        Text("金额")
+          .font(Theme.Font.eyebrow)
+          .tracking(0.8)
+          .foregroundStyle(Theme.muted)
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+          Text(Currency.info(currency).symbol)
+            .font(Theme.Font.number(size: 24, weight: .semibold))
+            .foregroundStyle(Theme.muted)
+          TextField("0", text: $amountText)
+            .font(Theme.Font.number(size: amountSize, weight: .bold))
+            .keyboardType(.decimalPad)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: 220)
+            .onChange(of: amountText) { _, newValue in
+              /* 只留数字和一个小数点，粘贴进来的「1,200 元」也能救回来 */
+              let cleaned = newValue.filter { $0.isNumber || $0 == "." || $0 == "," }
+              if cleaned != newValue { amountText = cleaned }
+            }
+            .accessibilityLabel("金额")
+        }
+        if currency != model.baseCurrency && amountValue > 0 {
+          Text("≈ \(Money.yuan(cents: Int((converted * 100).rounded()))) · 1 \(currency) = \(String(format: "%.4g", Currency.rate(currency, model.rates))) 元")
+            .font(Theme.Font.tiny)
+            .foregroundStyle(Theme.muted)
+        }
+      }
+      .frame(maxWidth: .infinity)
+    }
+  }
+
+  /* ---------- 分类 ---------- */
+
+  private var categoryCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 10) {
+        Text("分类")
+          .font(Theme.Font.eyebrow)
+          .tracking(0.8)
+          .foregroundStyle(Theme.muted)
+        LazyVGrid(
+          columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4),
+          spacing: 8
+        ) {
+          ForEach(categories) { item in
+            categoryCell(item)
+          }
+        }
+      }
+    }
+  }
+
+  private func categoryCell(_ item: BillCategory) -> some View {
     let on = category == item.name
     let color = Color(hexString: item.colorHex)
     return Button {
       category = item.name
     } label: {
-      HStack(spacing: 5) {
-        Circle().fill(color).frame(width: 7, height: 7)
+      VStack(spacing: 5) {
+        CategorySquircle(symbol: BillCategory.symbol(for: item.name), color: color, size: 40)
+          .overlay(
+            RoundedRectangle(cornerRadius: 40 * 0.32, style: .continuous)
+              .strokeBorder(color, lineWidth: on ? 2 : 0)
+          )
         Text(item.name)
-          .font(Theme.Font.caption.weight(on ? .semibold : .regular))
+          .font(Theme.Font.tiny)
+          .foregroundStyle(on ? Theme.ink : Theme.muted)
           .lineLimit(1)
+          .minimumScaleFactor(0.8)
       }
-      .foregroundStyle(on ? Color.white : Theme.ink)
       .frame(maxWidth: .infinity)
       .padding(.vertical, 8)
-      .background(on ? color : Theme.hover, in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
+      .background(
+        on ? color.opacity(0.10) : Color.clear,
+        in: RoundedRectangle(cornerRadius: Theme.Radius.md, style: .continuous)
+      )
+      .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
+    .accessibilityLabel(item.name)
+    .accessibilityAddTraits(on ? AccessibilityTraits.isSelected : AccessibilityTraits())
   }
 
-  private func crewChip(_ person: Companion) -> some View {
-    let on = selected.contains(person.id)
-    return Button {
-      if on {
-        selected.remove(person.id)
-        if payer == person.id { payer = participantIds.first ?? "" }
-      } else {
-        selected.insert(person.id)
-        if payer.isEmpty { payer = person.id }
+  /* ---------- 日期 / 币种 / 行程 ---------- */
+
+  private var detailCard: some View {
+    SurfaceCard {
+      VStack(spacing: 0) {
+        formRow("日期") {
+          DatePicker("日期", selection: $date, displayedComponents: .date)
+            .labelsHidden()
+            .environment(\.locale, Locale(identifier: "zh_CN"))
+        }
+        hairline
+        formRow("币种") {
+          Picker("币种", selection: $currency) {
+            ForEach(Currency.all) { info in
+              Text("\(info.code) · \(info.name)").tag(info.code)
+            }
+          }
+          .labelsHidden()
+          .pickerStyle(.menu)
+          .tint(Theme.brand)
+        }
+        hairline
+        formRow("行程") {
+          Picker("行程", selection: $tripId) {
+            Text("不记入行程").tag("")
+            ForEach(model.trips) { trip in
+              Text(trip.name).tag(trip.id)
+            }
+          }
+          .labelsHidden()
+          .pickerStyle(.menu)
+          .tint(Theme.brand)
+        }
       }
-    } label: {
-      Text(person.name)
-        .font(Theme.Font.caption.weight(on ? .semibold : .regular))
-        .lineLimit(1)
-        .foregroundStyle(on ? Color.white : Theme.ink)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 8)
-        .background(on ? Theme.accentFill : Theme.hover,
-                    in: RoundedRectangle(cornerRadius: Theme.Radius.sm, style: .continuous))
     }
-    .buttonStyle(.plain)
+  }
+
+  /* ---------- 谁花的 ---------- */
+
+  private var crewCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 12) {
+        HStack(alignment: .firstTextBaseline) {
+          Text("谁花的")
+            .font(Theme.Font.eyebrow)
+            .tracking(0.8)
+            .foregroundStyle(Theme.muted)
+          Spacer(minLength: 8)
+          Text("\(max(1, participantIds.count)) 人平摊")
+            .font(Theme.Font.tiny)
+            .foregroundStyle(Theme.faint)
+        }
+        LazyVGrid(columns: [GridItem(.adaptive(minimum: 88), spacing: 8)], spacing: 8) {
+          ForEach(crew) { person in
+            Chip(title: person.name, selected: selected.contains(person.id)) {
+              toggle(person)
+            }
+          }
+        }
+        hairline
+        formRow("付款人") {
+          Picker("付款人", selection: $payer) {
+            ForEach(crew.filter { selected.contains($0.id) }) { person in
+              Text(person.name).tag(person.id)
+            }
+          }
+          .labelsHidden()
+          .pickerStyle(.menu)
+          .tint(Theme.brand)
+        }
+        Text("金额按勾选的 \(max(1, participantIds.count)) 人平摊；只有自己花的就只勾自己。")
+          .font(Theme.Font.tiny)
+          .foregroundStyle(Theme.faint)
+          .fixedSize(horizontal: false, vertical: true)
+      }
+    }
+  }
+
+  /* ---------- 说明 ---------- */
+
+  private var noteCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("说明")
+          .font(Theme.Font.eyebrow)
+          .tracking(0.8)
+          .foregroundStyle(Theme.muted)
+        TextField("说明，例如：晚餐", text: $note)
+          .font(Theme.Font.body)
+          .submitLabel(.done)
+      }
+    }
+  }
+
+  /* ---------- 小组件 ---------- */
+
+  private func formRow<T: View>(_ title: String, @ViewBuilder content: () -> T) -> some View {
+    HStack(spacing: 8) {
+      Text(title)
+        .font(Theme.Font.body)
+        .foregroundStyle(Theme.ink2)
+      Spacer(minLength: 8)
+      content()
+    }
+    .frame(minHeight: 44)
+  }
+
+  private var hairline: some View {
+    Divider().overlay(Theme.line)
   }
 
   /* ---------- 状态同步 ---------- */
+
+  private func toggle(_ person: Companion) {
+    if selected.contains(person.id) {
+      selected.remove(person.id)
+      if payer == person.id { payer = participantIds.first ?? "" }
+    } else {
+      selected.insert(person.id)
+      if payer.isEmpty { payer = person.id }
+    }
+  }
 
   private func prepare() {
     currency = model.baseCurrency
@@ -273,89 +382,23 @@ struct SettlementSheet: View {
 
   var body: some View {
     NavigationStack {
-      List {
-        Section {
-          HStack(alignment: .firstTextBaseline) {
-            Text(Money.yuan(cents: result.totalCents))
-              .font(.system(size: 26, weight: .bold, design: .rounded))
-              .foregroundStyle(Theme.ink)
-            Text("\(result.billCount) 笔")
-              .font(Theme.Font.caption)
-              .foregroundStyle(Theme.muted)
-            Spacer()
-            if result.shareCount > 0 {
-              Text("人均 \(Money.yuan(cents: result.perCapitaCents))")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.muted)
-            }
+      ScrollView {
+        VStack(spacing: 14) {
+          summaryCard
+          if result.transfers.isEmpty {
+            settledCard
+          } else {
+            transfersCard
           }
-          .padding(.vertical, 2)
+          peopleCard
         }
-
-        if result.transfers.isEmpty {
-          Section {
-            if result.billCount == 0 {
-              Text("还没有账单，记几笔就能算出谁该给谁钱")
-                .font(Theme.Font.caption)
-                .foregroundStyle(Theme.muted)
-            } else {
-              Label("收支正好平衡，不用转账", systemImage: "checkmark.circle")
-                .font(Theme.Font.body)
-                .foregroundStyle(Theme.green)
-            }
-          }
-        } else {
-          Section("转账方案") {
-            ForEach(Array(result.transfers.enumerated()), id: \.offset) { _, t in
-              HStack(spacing: 10) {
-                Text(t.fromName)
-                  .font(Theme.Font.body)
-                  .foregroundStyle(Theme.ink)
-                Image(systemName: "arrow.right")
-                  .font(.system(size: 11, weight: .semibold))
-                  .foregroundStyle(Theme.faint)
-                  .accessibilityHidden(true)
-                Text(t.toName)
-                  .font(Theme.Font.body)
-                  .foregroundStyle(Theme.ink)
-                Spacer()
-                Text(Money.yuan(cents: t.cents))
-                  .font(Theme.Font.mono)
-                  .foregroundStyle(Theme.accentFill)
-              }
-            }
-          }
-          if result.hasGroups {
-            Section {
-              Text("同组的人内部不转账，只算组与组之间的账。")
-                .font(Theme.Font.tiny)
-                .foregroundStyle(Theme.muted)
-            }
-          }
-        }
-
-        Section("每个人") {
-          ForEach(result.people) { person in
-            HStack(spacing: 8) {
-              VStack(alignment: .leading, spacing: 2) {
-                Text(person.name + (person.retired ? "（已退出）" : ""))
-                  .font(Theme.Font.body)
-                  .foregroundStyle(Theme.ink)
-                Text("垫 \(Money.yuan(cents: person.paidCents)) · 摊 \(Money.yuan(cents: person.owedCents))")
-                  .font(Theme.Font.tiny)
-                  .foregroundStyle(Theme.muted)
-              }
-              Spacer()
-              Text(netText(person.netCents))
-                .font(Theme.Font.mono)
-                .foregroundStyle(person.netCents > 0 ? Theme.green
-                                 : person.netCents < 0 ? Theme.red : Theme.muted)
-            }
-          }
-        }
+        .padding(.horizontal, Theme.Space.page)
+        .padding(.top, 8)
+        .padding(.bottom, 32)
+        .frame(maxWidth: 560)
+        .frame(maxWidth: .infinity)
       }
-      .scrollContentBackground(.hidden)
-      .background(Theme.canvas)
+      .background(PaperBackdrop())
       .navigationTitle("结算 · \(trip.name)")
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
@@ -365,6 +408,140 @@ struct SettlementSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  private var summaryCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 8) {
+        Text("结算方案")
+          .font(Theme.Font.eyebrow)
+          .tracking(0.8)
+          .foregroundStyle(Theme.muted)
+        AmountText(
+          text: Money.yuan(cents: result.totalCents),
+          font: Theme.Font.number(.largeTitle, weight: .bold)
+        )
+        Text(summaryLine)
+          .font(Theme.Font.caption)
+          .foregroundStyle(Theme.muted)
+      }
+    }
+  }
+
+  private var summaryLine: String {
+    var parts: [String] = ["\(result.billCount) 笔账单"]
+    if result.shareCount > 0 {
+      parts.append("人均 \(Money.yuan(cents: result.perCapitaCents))")
+    }
+    if !result.transfers.isEmpty {
+      parts.append("\(result.transfers.count) 笔转账")
+    }
+    return parts.joined(separator: " · ")
+  }
+
+  private var settledCard: some View {
+    SurfaceCard {
+      if result.billCount == 0 {
+        HStack(spacing: 10) {
+          CategorySquircle(symbol: "yensign", color: Theme.brand, size: 38)
+          Text("还没有账单，记几笔就能算出谁该给谁钱")
+            .font(Theme.Font.caption)
+            .foregroundStyle(Theme.muted)
+            .fixedSize(horizontal: false, vertical: true)
+          Spacer(minLength: 0)
+        }
+      } else {
+        HStack(spacing: 8) {
+          Image(systemName: "checkmark.circle.fill")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundStyle(Theme.green)
+          Text("收支正好平衡，不用转账")
+            .font(Theme.Font.body.weight(.medium))
+            .foregroundStyle(Theme.green)
+          Spacer(minLength: 0)
+        }
+      }
+    }
+  }
+
+  private var transfersCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 12) {
+        SectionHeader(title: "转账方案", trailing: "\(result.transfers.count) 笔")
+        VStack(spacing: 12) {
+          ForEach(Array(result.transfers.enumerated()), id: \.offset) { entry in
+            transferRow(entry.element)
+          }
+        }
+        if result.hasGroups {
+          Text("同组的人内部不转账，只算组与组之间的账。")
+            .font(Theme.Font.tiny)
+            .foregroundStyle(Theme.muted)
+        }
+      }
+    }
+  }
+
+  private func transferRow(_ transfer: Transfer) -> some View {
+    HStack(spacing: 8) {
+      AvatarStack(names: [transfer.fromName], size: 26)
+      Text(transfer.fromName)
+        .font(Theme.Font.body.weight(.medium))
+        .foregroundStyle(Theme.ink)
+        .lineLimit(1)
+      Image(systemName: "arrow.right")
+        .font(.system(size: 10, weight: .semibold))
+        .foregroundStyle(Theme.faint)
+        .accessibilityHidden(true)
+      AvatarStack(names: [transfer.toName], size: 26)
+      Text(transfer.toName)
+        .font(Theme.Font.body.weight(.medium))
+        .foregroundStyle(Theme.ink)
+        .lineLimit(1)
+      Spacer(minLength: 4)
+      AmountText(
+        text: Money.yuan(cents: transfer.cents),
+        font: Theme.Font.number(.subheadline, weight: .bold),
+        color: Theme.brand
+      )
+    }
+    .accessibilityElement(children: .combine)
+    .accessibilityLabel("\(transfer.fromName) 转给 \(transfer.toName) \(Money.yuan(cents: transfer.cents))")
+  }
+
+  private var peopleCard: some View {
+    SurfaceCard {
+      VStack(alignment: .leading, spacing: 12) {
+        SectionHeader(title: "每个人", trailing: "\(result.people.count) 人")
+        VStack(spacing: 12) {
+          ForEach(result.people) { person in
+            personRow(person)
+          }
+        }
+      }
+    }
+  }
+
+  private func personRow(_ person: PersonBalance) -> some View {
+    HStack(spacing: 10) {
+      AvatarStack(names: [person.name], size: 30)
+      VStack(alignment: .leading, spacing: 2) {
+        Text(person.name + (person.retired ? "（已退出）" : ""))
+          .font(Theme.Font.body.weight(.medium))
+          .foregroundStyle(Theme.ink)
+          .lineLimit(1)
+        Text("垫 \(Money.yuan(cents: person.paidCents)) · 摊 \(Money.yuan(cents: person.owedCents))")
+          .font(Theme.Font.tiny)
+          .foregroundStyle(Theme.muted)
+          .lineLimit(1)
+      }
+      Spacer(minLength: 6)
+      Text(netText(person.netCents))
+        .font(Theme.Font.number(.footnote, weight: .semibold))
+        .foregroundStyle(person.netCents > 0 ? Theme.green
+                         : person.netCents < 0 ? Theme.red : Theme.muted)
+    }
+    .accessibilityElement(children: .combine)
   }
 
   private func netText(_ cents: Int) -> String {
