@@ -1,0 +1,935 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>山外山 · 设计系统 v2「山径手账」</title>
+<style>
+:root{
+  --paper:#F7F6F2; --card:#FFFFFF; --card-alt:#FBFAF7;
+  --ink:#101B2D; --ink2:#3C4A5F; --muted:#6C7A8E; --faint:#A0A9B8;
+  --line:#E8E5DB;
+  --brand:#2F6FED; --brand-deep:#1B49B8; --brand-soft:#E9F0FF;
+  --teal:#17B8A6; --green:#17A673; --amber:#E8963C; --orange:#D97706;
+  --red:#E5484D; --violet:#7C5CFC; --rose:#E8608F;
+  --grad-brand:linear-gradient(135deg,#2F6FED 0%,#3E86F6 45%,#17B8A6 100%);
+  --grad-warm:linear-gradient(135deg,#F2994A,#E8608F);
+  --shadow-card:0 1px 2px rgba(16,27,45,.04),0 12px 28px -14px rgba(16,27,45,.18);
+  --shadow-hero:0 18px 36px -16px rgba(16,27,45,.34);
+  --shadow-float:0 10px 30px -8px rgba(16,27,45,.22);
+  --serif:"Songti SC","Noto Serif SC","Source Han Serif SC","STSong","SimSun",serif;
+  --sans:-apple-system,"SF Pro Text","PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,sans-serif;
+  --round:"SF Pro Rounded",-apple-system,"PingFang SC","Microsoft YaHei",system-ui,sans-serif;
+}
+*{box-sizing:border-box;-webkit-font-smoothing:antialiased}
+html,body{margin:0}
+figure{margin:0}
+button{font:inherit;padding:0;border:0;background:none;cursor:pointer;color:inherit}
+body{
+  font-family:var(--sans);color:var(--ink);
+  background:
+    radial-gradient(900px 420px at 8% -6%, #ffffff 0%, rgba(255,255,255,0) 62%),
+    radial-gradient(800px 420px at 98% 2%, #e6efff 0%, rgba(230,239,255,0) 60%),
+    radial-gradient(700px 460px at 50% 104%, #fff1e2 0%, rgba(255,241,226,0) 62%),
+    #f0eee8;
+}
+.wrap{max-width:1360px;margin:0 auto;padding:64px 28px 120px}
+.ic{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;display:block;flex:0 0 auto}
+.serif{font-family:var(--serif)}
+
+/* ---------- masthead ---------- */
+.mast{display:flex;justify-content:space-between;align-items:flex-end;gap:32px;flex-wrap:wrap;margin-bottom:44px}
+.mast .k{font-size:11px;font-weight:700;letter-spacing:1.4px;color:var(--brand);text-transform:uppercase}
+.mast h1{font-family:var(--serif);font-size:46px;line-height:1.15;margin:12px 0 14px;letter-spacing:1px}
+.mast p{max-width:640px;margin:0;color:var(--ink2);font-size:15px;line-height:1.75}
+.mast .tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:18px}
+.tag{font-size:12px;font-weight:600;padding:7px 12px;border-radius:999px;background:#fff;box-shadow:0 1px 2px rgba(16,27,45,.05),inset 0 0 0 .5px rgba(16,27,45,.06);color:var(--ink2)}
+
+/* ---------- tokens ---------- */
+.tokens{margin-bottom:64px}
+.tgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:20px}
+@media (max-width:1000px){.tgrid{grid-template-columns:1fr}}
+.tbox{background:#fff;border-radius:26px;padding:24px 26px;box-shadow:0 1px 2px rgba(16,27,45,.04),0 18px 40px -24px rgba(16,27,45,.25),inset 0 0 0 .5px rgba(16,27,45,.05)}
+.tbox .k{font-size:11px;font-weight:700;letter-spacing:1.2px;color:var(--faint);text-transform:uppercase;margin-bottom:14px}
+.sw{display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px}
+.sw .s{display:flex;flex-direction:column;gap:6px}
+.sw .s i{height:44px;border-radius:12px;box-shadow:inset 0 0 0 .5px rgba(16,27,45,.08);display:block}
+.sw .s b{font-size:11px;font-weight:600;color:var(--ink2)}
+.sw .s span{font-size:10px;color:var(--faint);font-family:var(--round)}
+.type-row{display:flex;align-items:baseline;justify-content:space-between;gap:16px;padding:10px 0;border-bottom:1px dashed var(--line)}
+.type-row:last-child{border-bottom:0}
+.type-row .spec{font-size:11px;color:var(--faint);white-space:nowrap;font-family:var(--round)}
+.demo{display:flex;gap:14px;flex-wrap:wrap;align-items:center}
+.demo .r{width:64px;height:64px;background:#fff;box-shadow:var(--shadow-card),inset 0 0 0 .5px rgba(16,27,45,.06)}
+.covers{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.cv{position:relative;height:66px;border-radius:16px;overflow:hidden;display:flex;align-items:flex-end;padding:8px 10px;color:#fff;font-size:11px;font-weight:600}
+.cv .contour{opacity:.55}
+.cv span{position:relative;z-index:2;text-shadow:0 1px 4px rgba(0,0,0,.25)}
+.glass-demo{position:relative;height:110px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#2F6FED,#17B8A6);display:flex;align-items:center;justify-content:center}
+.glass-demo .gl{position:relative;z-index:2;color:#fff;font-weight:600;font-size:14px;padding:12px 22px;border-radius:999px;background:rgba(255,255,255,.22);backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);box-shadow:inset 0 1px 0 rgba(255,255,255,.75),inset 0 0 0 .5px rgba(255,255,255,.35),0 10px 26px -8px rgba(8,20,50,.4)}
+.glass-demo .contour{opacity:.4}
+
+/* ---------- board ---------- */
+.screens{display:flex;flex-wrap:wrap;gap:64px 44px;justify-content:center}
+.board{width:390px}
+.cap{margin-top:22px}
+.cap h3{font-family:var(--serif);font-size:20px;margin:0 0 8px;letter-spacing:.4px}
+.cap ul{margin:0;padding:0;list-style:none;display:flex;flex-direction:column;gap:6px}
+.cap li{font-size:12.5px;line-height:1.6;color:var(--ink2);padding-left:14px;position:relative}
+.cap li::before{content:"";position:absolute;left:0;top:8px;width:5px;height:5px;border-radius:50%;background:var(--brand)}
+
+/* ---------- phone ---------- */
+.phone{
+  width:390px;height:844px;border-radius:48px;position:relative;background:var(--paper);
+  box-shadow:0 0 0 10px #171c24,0 0 0 11.5px #2c3440,0 46px 80px -34px rgba(16,27,45,.55),0 10px 24px -12px rgba(16,27,45,.3);
+}
+.screen{position:absolute;inset:0;border-radius:48px;overflow:hidden;display:flex;flex-direction:column;
+  background:
+    radial-gradient(360px 220px at 12% -4%, #ffffff 0%, rgba(255,255,255,0) 70%),
+    radial-gradient(320px 240px at 100% 6%, #e9f1ff 0%, rgba(233,241,255,0) 72%),
+    radial-gradient(320px 260px at 50% 106%, #fff3e6 0%, rgba(255,243,230,0) 70%),
+    var(--paper);
+}
+.island{position:absolute;left:50%;top:13px;transform:translateX(-50%);width:112px;height:31px;border-radius:20px;background:#0a0e14;z-index:30}
+.status{height:54px;display:flex;align-items:center;justify-content:space-between;padding:0 30px 0 34px;flex:0 0 auto;position:relative;z-index:20}
+.status b{font-size:14px;font-weight:700;letter-spacing:.2px}
+.stat-r{display:flex;align-items:center;gap:6px}
+.sig{display:flex;align-items:flex-end;gap:1.5px}
+.sig i{width:3px;background:currentColor;border-radius:1px}
+.sig i:nth-child(1){height:4px}.sig i:nth-child(2){height:6px}.sig i:nth-child(3){height:8px}.sig i:nth-child(4){height:10px}
+.batt{width:24px;height:12px;border:1.5px solid currentColor;border-radius:4px;padding:1.5px;position:relative;opacity:.9}
+.batt i{display:block;height:100%;width:72%;background:currentColor;border-radius:2px}
+.batt::after{content:"";position:absolute;right:-4px;top:3px;width:2px;height:5px;border-radius:0 2px 2px 0;background:currentColor;opacity:.6}
+
+.pad{padding-left:20px;padding-right:20px}
+.eyebrow{font-size:11px;font-weight:700;letter-spacing:1.1px;color:var(--faint);text-transform:uppercase}
+.h1{font-family:var(--serif);font-size:30px;font-weight:700;letter-spacing:.6px;margin:0;line-height:1.2}
+.h2{font-family:var(--serif);font-size:20px;font-weight:700;letter-spacing:.4px;margin:0}
+.row{display:flex;align-items:center}
+.between{justify-content:space-between}
+.grow{flex:1;min-width:0}
+.num{font-family:var(--round);font-variant-numeric:tabular-nums;font-weight:700;letter-spacing:-.2px}
+
+/* buttons */
+.gbtn{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;color:var(--brand);background:rgba(255,255,255,.72);
+  backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(16,27,45,.06),0 8px 20px -8px rgba(16,27,45,.28);border:0}
+.gbtn.on-hero{color:#fff;background:rgba(255,255,255,.2);box-shadow:inset 0 1px 0 rgba(255,255,255,.5),inset 0 0 0 .5px rgba(255,255,255,.3),0 8px 20px -8px rgba(8,16,34,.4)}
+.gbtn.dark{color:var(--ink)}
+
+/* contour + gradients */
+.contour{position:absolute;inset:0;pointer-events:none;
+  background:
+    repeating-radial-gradient(ellipse 130% 95% at 16% 4%, transparent 0 22px, rgba(255,255,255,.20) 22px 23.3px),
+    repeating-radial-gradient(ellipse 78% 70% at 88% 82%, transparent 0 28px, rgba(255,255,255,.13) 28px 29.3px);
+}
+.g1{background:linear-gradient(135deg,#5B8DEF,#22C1A5)}
+.g2{background:linear-gradient(135deg,#F2994A,#E8608F)}
+.g3{background:linear-gradient(135deg,#7C5CFC,#3B82F6)}
+.g4{background:linear-gradient(135deg,#17B8A6,#2F6FED)}
+.g5{background:linear-gradient(135deg,#E8608F,#F2994A)}
+.g6{background:linear-gradient(135deg,#2F6FED,#1B49B8)}
+.g7{background:linear-gradient(135deg,#8AB4F8,#B5A8F0)}
+.g8{background:linear-gradient(135deg,#34C759,#17B8A6)}
+.scrim{position:absolute;inset:0;background:linear-gradient(180deg,rgba(8,15,30,.02) 0%,rgba(8,15,30,.16) 44%,rgba(8,15,30,.74) 100%)}
+
+/* pills / chips */
+.gpill{font-size:11px;font-weight:600;color:#fff;padding:6px 11px;border-radius:999px;background:rgba(255,255,255,.2);
+  backdrop-filter:blur(14px) saturate(160%);-webkit-backdrop-filter:blur(14px) saturate(160%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 0 0 .5px rgba(255,255,255,.25)}
+.pill{font-size:10.5px;font-weight:700;padding:4px 8px;border-radius:999px;white-space:nowrap}
+.pill.blue{color:var(--brand);background:var(--brand-soft)}
+.pill.green{color:var(--green);background:#E4F6EE}
+.pill.amber{color:var(--orange);background:#FFF2E2}
+.pill.gray{color:var(--muted);background:#F0EFEA}
+.chiprail{display:flex;gap:8px;overflow:hidden;padding-top:2px;padding-bottom:2px}
+.chip{font-size:12.5px;font-weight:600;padding:8px 14px;border-radius:999px;color:var(--muted);background:#fff;white-space:nowrap;
+  box-shadow:inset 0 0 0 .5px rgba(16,27,45,.07),0 2px 6px -4px rgba(16,27,45,.18)}
+.chip b{font-family:var(--round);font-weight:700;margin-left:3px;opacity:.75}
+.chip.on{color:#fff;background:var(--grad-brand);box-shadow:0 10px 20px -10px rgba(47,111,237,.7)}
+.chip.on b{opacity:.9}
+
+/* cards */
+.card{background:var(--card);border-radius:22px;box-shadow:var(--shadow-card),inset 0 0 0 .5px rgba(16,27,45,.05)}
+.hero{position:relative;height:224px;border-radius:28px;overflow:hidden;color:#fff;box-shadow:var(--shadow-hero);display:flex;flex-direction:column;justify-content:space-between;padding:14px 16px 16px}
+.hero-top{position:relative;z-index:2;display:flex;justify-content:space-between;align-items:center}
+.hero-bot{position:relative;z-index:2}
+.hero-title{font-family:var(--serif);font-size:26px;font-weight:700;letter-spacing:.8px;text-shadow:0 2px 12px rgba(4,10,24,.35)}
+.hero-sub{font-size:12.5px;opacity:.86;margin-top:5px}
+.ring44{width:44px;height:44px;flex:0 0 auto}
+.hero-k{font-size:12.5px;font-weight:700}
+.hero-k2{font-size:11px;opacity:.75;margin-top:2px}
+.avatars{display:flex}
+.avatars span{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--brand);
+  background:#fff;box-shadow:0 0 0 2px rgba(10,18,36,.35);margin-left:-7px}
+.avatars span:first-child{margin-left:0}
+
+.tcard{display:flex;gap:12px;padding:14px;align-items:center}
+.thumb{width:76px;height:76px;border-radius:16px;position:relative;overflow:hidden;flex:0 0 auto}
+.tt{font-family:var(--serif);font-size:18px;font-weight:700;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tsub{font-size:11.5px;color:var(--muted);margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.tmeta{display:flex;gap:10px;font-size:11px;color:var(--faint);margin-top:8px;font-weight:600}
+.tmeta .num{color:var(--ink);font-size:12.5px;margin-left:auto}
+.bar{height:5px;border-radius:999px;background:#EEECE4;margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:999px;background:var(--grad-brand)}
+.bar.warm i{background:var(--grad-warm)}
+
+/* tabbar */
+.tabbar{position:absolute;left:14px;right:14px;bottom:14px;height:62px;border-radius:31px;display:flex;align-items:center;justify-content:space-around;padding:0 6px;z-index:25;
+  background:rgba(255,255,255,.74);backdrop-filter:blur(24px) saturate(180%);-webkit-backdrop-filter:blur(24px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.9),inset 0 0 0 .5px rgba(16,27,45,.06),0 14px 34px -10px rgba(16,27,45,.32)}
+.tab{display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:600;color:#98A2B1;flex:1}
+.tab.on{color:var(--brand)}
+.tab.on .ic{stroke-width:2}
+
+/* hero detail */
+.dhero{position:relative;height:256px;flex:0 0 auto;color:#fff;overflow:hidden}
+.dhero .nav{position:relative;z-index:5;display:flex;justify-content:space-between;align-items:center;padding:0 16px;margin-top:6px}
+.dhero .txt{position:absolute;left:20px;right:20px;bottom:18px;z-index:4}
+.dhero .txt h2{font-family:var(--serif);font-size:26px;margin:0;letter-spacing:.8px;text-shadow:0 2px 14px rgba(4,10,24,.4)}
+.dhero .txt p{margin:6px 0 0;font-size:12.5px;opacity:.88}
+
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.tile{padding:14px 12px;text-align:center}
+.tile .v{font-family:var(--round);font-size:22px;font-weight:700;letter-spacing:-.4px;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;font-weight:600;color:var(--faint)}
+.tile .l{font-size:10.5px;color:var(--muted);margin-top:4px;font-weight:600}
+
+.sechead{display:flex;align-items:center;gap:8px;padding:0 4px 10px}
+.sechead h4{margin:0;font-size:14px;font-weight:700;letter-spacing:.2px}
+.sechead .more{margin-left:auto;font-size:11.5px;color:var(--brand);font-weight:600}
+
+.kv{display:flex;align-items:center;gap:8px;padding:11px 0;border-bottom:1px dashed var(--line);font-size:13px}
+.kv:last-child{border-bottom:0}
+.kv .n{font-weight:700}
+.kv .a{font-family:var(--round);font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto;color:var(--green)}
+.kv .a.neg{color:var(--ink)}
+.avatar-sm{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;color:var(--brand);background:var(--brand-soft);flex:0 0 auto}
+.avatar-sm.v{color:var(--violet);background:#F0EBFF}
+.avatar-sm.r{color:var(--rose);background:#FFE9F1}
+.avatar-sm.t{color:var(--teal);background:#E1F7F3}
+
+.gpills{display:flex;gap:8px}
+.gp{flex:1;display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:22px;font-size:12.5px;font-weight:700;color:var(--ink);
+  background:rgba(255,255,255,.78);backdrop-filter:blur(16px) saturate(180%);-webkit-backdrop-filter:blur(16px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(16,27,45,.06),0 10px 24px -12px rgba(16,27,45,.3)}
+.gp .ic{width:16px;height:16px;color:var(--brand)}
+
+/* day rail */
+.dayrail{display:flex;gap:8px;overflow:hidden}
+.day{flex:0 0 auto;width:64px;border-radius:18px;padding:9px 0 8px;text-align:center;background:#fff;box-shadow:inset 0 0 0 .5px rgba(16,27,45,.06),0 6px 14px -10px rgba(16,27,45,.25)}
+.day b{display:block;font-family:var(--round);font-size:15px;font-weight:700;letter-spacing:-.2px}
+.day span{display:block;font-size:10px;color:var(--muted);margin-top:2px;font-weight:600}
+.day em{display:block;font-style:normal;font-size:9.5px;color:var(--faint);margin-top:5px;font-weight:600}
+.day.on{background:var(--grad-brand);box-shadow:0 12px 24px -10px rgba(47,111,237,.65)}
+.day.on b,.day.on span,.day.on em{color:#fff}
+.day.on span,.day.on em{opacity:.82}
+.day.plan{background:transparent;box-shadow:inset 0 0 0 1.5px #D9D5C8;border:0}
+.day.plan b{font-size:13px}
+
+/* timeline */
+.tl{position:relative}
+.stop{display:flex;gap:12px;padding:9px 0}
+.rail{width:26px;flex:0 0 auto;display:flex;flex-direction:column;align-items:center}
+.dot{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-family:var(--round);font-size:12px;font-weight:700;color:#fff;background:var(--brand);box-shadow:0 0 0 3px #fff,0 4px 10px -4px rgba(47,111,237,.6);flex:0 0 auto;position:relative;z-index:2}
+.dot.d2{background:#14B8A6;box-shadow:0 0 0 3px #fff,0 4px 10px -4px rgba(20,184,166,.6)}
+.dot.ghost{background:#fff;color:var(--faint);box-shadow:inset 0 0 0 1.5px #D9D5C8}
+.rail .line{flex:1;width:2px;background:linear-gradient(#2F6FED55,#2F6FED18);margin:3px 0 -12px}
+.rail .line.t{background:linear-gradient(#14B8A655,#14B8A618)}
+.stop .body{flex:1;min-width:0;padding-bottom:2px}
+.stop .nm{font-size:15px;font-weight:600;letter-spacing:.1px}
+.stop .sb{font-size:11.5px;color:var(--muted);margin-top:3px;display:flex;align-items:center;gap:6px}
+.stop .price{font-family:var(--round);font-size:12px;font-weight:700;color:var(--muted);margin-left:auto;padding-left:8px}
+.warn{color:var(--orange);font-weight:600}
+.addrow{display:flex;align-items:center;justify-content:center;gap:6px;height:44px;border-radius:16px;border:1.5px dashed #D5D1C4;color:var(--muted);font-size:12.5px;font-weight:600}
+.addrow .ic{width:15px;height:15px}
+
+/* ledger */
+.bigamt{font-family:var(--round);font-size:34px;font-weight:700;letter-spacing:-1px;font-variant-numeric:tabular-nums;line-height:1}
+.stack{display:flex;height:8px;border-radius:999px;overflow:hidden;gap:2px;margin-top:14px}
+.stack i{display:block;height:100%}
+.legend{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:10px}
+.legend span{font-size:11px;color:var(--muted);display:flex;align-items:center;gap:5px;font-weight:600}
+.legend i{width:7px;height:7px;border-radius:50%}
+.legend b{font-family:var(--round);color:var(--ink);font-weight:700}
+.dhead{display:flex;justify-content:space-between;align-items:baseline;padding:0 6px 8px}
+.dhead span{font-size:11.5px;color:var(--muted);font-weight:600}
+.dhead b{font-family:var(--round);font-size:12px;font-weight:700;color:var(--ink2)}
+.brow{display:flex;align-items:center;gap:12px;padding:11px 14px;border-bottom:1px solid #F3F1EA}
+.brow:last-child{border-bottom:0}
+.sq{width:38px;height:38px;border-radius:12px;display:grid;place-items:center;flex:0 0 auto}
+.sq.blue{background:#E9F0FF;color:var(--brand)}
+.sq.orange{background:#FFF2E2;color:var(--orange)}
+.sq.violet{background:#F0EBFF;color:var(--violet)}
+.sq.teal{background:#E1F7F3;color:var(--teal)}
+.sq.rose{background:#FFE9F1;color:var(--rose)}
+.brow .t{font-size:14px;font-weight:600}
+.brow .m{font-size:11px;color:var(--muted);margin-top:2px}
+.brow .amt{font-family:var(--round);font-size:14px;font-weight:700;font-variant-numeric:tabular-nums;margin-left:auto}
+
+/* pack */
+.ring72{width:72px;height:72px;flex:0 0 auto}
+.check{width:24px;height:24px;border-radius:50%;box-shadow:inset 0 0 0 1.8px #D5D1C4;flex:0 0 auto;display:grid;place-items:center;color:#fff}
+.check.on{background:var(--grad-brand);box-shadow:none}
+.check .ic{width:14px;height:14px;stroke-width:2.6}
+.prow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid #F3F1EA;font-size:14px;font-weight:600}
+.prow:last-child{border-bottom:0}
+.prow.done span{color:var(--faint);text-decoration:line-through;font-weight:500}
+.prow .c{margin-left:auto;font-size:11px;color:var(--faint);font-weight:600}
+.quickadd{position:absolute;left:20px;right:20px;bottom:88px;height:50px;border-radius:25px;display:flex;align-items:center;gap:8px;padding:0 6px 0 16px;z-index:22;
+  background:rgba(255,255,255,.78);backdrop-filter:blur(22px) saturate(180%);-webkit-backdrop-filter:blur(22px) saturate(180%);
+  box-shadow:inset 0 1px 0 rgba(255,255,255,.95),inset 0 0 0 .5px rgba(16,27,45,.06),0 14px 30px -12px rgba(16,27,45,.32)}
+.quickadd span{font-size:13px;color:var(--faint);flex:1}
+.send{width:38px;height:38px;border-radius:50%;background:var(--grad-brand);color:#fff;display:grid;place-items:center;box-shadow:0 8px 18px -8px rgba(47,111,237,.7)}
+
+/* me */
+.prof{display:flex;align-items:center;gap:14px;padding:18px}
+.bigav{width:54px;height:54px;border-radius:50%;display:grid;place-items:center;font-family:var(--serif);font-size:22px;font-weight:700;color:#fff;background:var(--grad-brand);box-shadow:0 0 0 3px #fff,0 10px 22px -8px rgba(47,111,237,.55)}
+.prof .nm{font-family:var(--serif);font-size:19px;font-weight:700}
+.prof .sp{font-size:11.5px;color:var(--muted);margin-top:4px;display:flex;align-items:center;gap:6px}
+.dot-g{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 3px rgba(23,166,115,.14)}
+.rowlink{display:flex;align-items:center;gap:10px;padding:15px 16px;font-size:14px;font-weight:600}
+.rowlink .ic{color:var(--faint);width:16px;height:16px}
+.rowlink .c{margin-left:auto;color:var(--faint)}
+.danger{color:var(--red)}
+
+/* fade + misc */
+.fade{position:absolute;left:0;right:0;bottom:0;height:110px;background:linear-gradient(180deg,rgba(247,246,242,0),var(--paper) 78%);z-index:15;pointer-events:none}
+.note{font-size:12.5px;color:var(--muted);line-height:1.7;margin:0 0 26px}
+h2.sec{font-family:var(--serif);font-size:26px;letter-spacing:.6px;margin:0 0 6px}
+.sub{font-size:13px;color:var(--muted);margin:0 0 28px}
+</style>
+</head>
+<body>
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.6l4.3 4.3L19 7.4"/></symbol>
+  <symbol id="i-right" viewBox="0 0 24 24"><path d="M9 5l7 7-7 7"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M4 12h15M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-cal" viewBox="0 0 24 24"><rect x="3.5" y="5" width="17" height="15.5" rx="3.5"/><path d="M3.5 10h17M8 3.5v3.5M16 3.5v3.5"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M12 21c4.2-4.6 7-7.9 7-11a7 7 0 1 0-14 0c0 3.1 2.8 6.4 7 11z"/><circle cx="12" cy="10" r="2.4"/></symbol>
+  <symbol id="i-card" viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3.5"/><path d="M3 10.5h18M7 15h4"/></symbol>
+  <symbol id="i-bag" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="12" rx="3.5"/><path d="M9 8V6.6a3 3 0 0 1 6 0V8"/></symbol>
+  <symbol id="i-map" viewBox="0 0 24 24"><path d="M9 4.5L3.5 6.8v12.7L9 17.2l6 2.3 5.5-2.3V4.5L15 6.8 9 4.5z"/><path d="M9 4.5v12.7M15 6.8v12.7"/></symbol>
+  <symbol id="i-list" viewBox="0 0 24 24"><path d="M8.5 7h11M8.5 12h11M8.5 17h11"/><circle cx="4.5" cy="7" r="1"/><circle cx="4.5" cy="12" r="1"/><circle cx="4.5" cy="17" r="1"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><circle cx="12" cy="8.5" r="3.6"/><path d="M4.6 20c1.4-3.6 4.2-5.4 7.4-5.4s6 1.8 7.4 5.4"/></symbol>
+  <symbol id="i-dots" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.4" fill="currentColor" stroke="none"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+  <symbol id="i-plane" viewBox="0 0 24 24"><path d="M21 3.5L3.5 10.6l6.4 2.3L12.2 20l2.6-5.6L21 3.5z"/></symbol>
+  <symbol id="i-bed" viewBox="0 0 24 24"><path d="M3.5 18v-8M3.5 14h17v4M20.5 14v-2a3 3 0 0 0-3-3H11v5"/><circle cx="7" cy="11" r="1.6"/></symbol>
+  <symbol id="i-food" viewBox="0 0 24 24"><path d="M7 3.5v7a2.5 2.5 0 0 0 5 0v-7M9.5 3.5v17M17 3.5c-1.5 1.6-2 3.6-2 5.5 0 1.5.8 2.5 2 2.5v9"/></symbol>
+  <symbol id="i-ticket" viewBox="0 0 24 24"><path d="M4 7.5h16v3a2 2 0 0 0 0 3v3H4v-3a2 2 0 0 0 0-3v-3z"/><path d="M14 7.5v9" stroke-dasharray="2 2.4"/></symbol>
+  <symbol id="i-doc" viewBox="0 0 24 24"><path d="M6 3.5h8l4 4v13H6z"/><path d="M14 3.5v4h4M9 12h6M9 16h6"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M4 20l1-4.5L16.5 4a2 2 0 0 1 3 3L8 18.5 4 20z"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M14.5 5l-7 7 7 7"/></symbol>
+</svg>
+
+<div class="wrap">
+
+  <header class="mast">
+    <div>
+      <div class="k">山外山 · Design System v2</div>
+      <h1>山径手账</h1>
+      <p>把网页后台的冷蓝白换成「纸感底 + 宋体标题 + 封套封面 + 等高线母题 + 晨雾渐变」。数据、接口、逻辑一个字段都不动，只换皮与骨架；玻璃只留给浮动层。</p>
+      <div class="tags">
+        <span class="tag">宋体 Display</span>
+        <span class="tag">等高线</span>
+        <span class="tag">封套兜底</span>
+        <span class="tag">晨雾渐变</span>
+        <span class="tag">Liquid Glass 浮动层</span>
+      </div>
+    </div>
+  </header>
+
+  <section class="tokens">
+    <div class="tgrid">
+      <div class="tbox">
+        <div class="k">颜色 · 浅色</div>
+        <div class="sw">
+          <div class="s"><i style="background:#F7F6F2"></i><b>paper</b><span>#F7F6F2</span></div>
+          <div class="s"><i style="background:#FFFFFF"></i><b>card</b><span>#FFFFFF</span></div>
+          <div class="s"><i style="background:#101B2D"></i><b>ink</b><span>#101B2D</span></div>
+          <div class="s"><i style="background:#6C7A8E"></i><b>muted</b><span>#6C7A8E</span></div>
+          <div class="s"><i style="background:#2F6FED"></i><b>brand</b><span>#2F6FED</span></div>
+          <div class="s"><i style="background:#17B8A6"></i><b>teal</b><span>#17B8A6</span></div>
+          <div class="s"><i style="background:#17A673"></i><b>green</b><span>#17A673</span></div>
+          <div class="s"><i style="background:#E8963C"></i><b>amber</b><span>#E8963C</span></div>
+          <div class="s"><i style="background:#E5484D"></i><b>red</b><span>#E5484D</span></div>
+          <div class="s"><i style="background:#7C5CFC"></i><b>violet</b><span>#7C5CFC</span></div>
+          <div class="s"><i style="background:#E8608F"></i><b>rose</b><span>#E8608F</span></div>
+          <div class="s"><i style="background:linear-gradient(135deg,#2F6FED,#17B8A6)"></i><b>gradBrand</b><span>135°</span></div>
+        </div>
+        <div class="k" style="margin-top:22px">颜色 · 深色</div>
+        <div class="sw">
+          <div class="s"><i style="background:#0A0E14"></i><b>paper</b><span>#0A0E14</span></div>
+          <div class="s"><i style="background:#141A23"></i><b>card</b><span>#141A23</span></div>
+          <div class="s"><i style="background:#1A212C"></i><b>cardAlt</b><span>#1A212C</span></div>
+          <div class="s"><i style="background:#232C39"></i><b>line</b><span>#232C39</span></div>
+          <div class="s"><i style="background:#EDF1F7"></i><b>ink</b><span>#EDF1F7</span></div>
+          <div class="s"><i style="background:#8D99AB"></i><b>muted</b><span>#8D99AB</span></div>
+          <div class="s"><i style="background:#5B8DEF"></i><b>brand</b><span>#5B8DEF</span></div>
+          <div class="s"><i style="background:#2BC48A"></i><b>green</b><span>#2BC48A</span></div>
+        </div>
+      </div>
+
+      <div class="tbox">
+        <div class="k">字阶 · 三轨（全部跟随 Dynamic Type）</div>
+        <div class="type-row"><span class="serif" style="font-size:30px;font-weight:700;letter-spacing:.6px">我的行程</span><span class="spec">Display · Songti SC Bold 30</span></div>
+        <div class="type-row"><span class="serif" style="font-size:22px;font-weight:700">日本 · 东京大阪</span><span class="spec">Display S · 22</span></div>
+        <div class="type-row"><span style="font-size:20px;font-weight:600">第 1 天 · 5.12 周一</span><span class="spec">Title · SF 20 semibold</span></div>
+        <div class="type-row"><span style="font-size:17px;font-weight:600">浅草寺 · 台东区</span><span class="spec">Headline · SF 17 semibold</span></div>
+        <div class="type-row"><span style="font-size:15px">从雷门走到仲见世，再搭地铁去晴空塔</span><span class="spec">Body · SF 15</span></div>
+        <div class="type-row"><span style="font-size:13px;color:var(--muted)">5.12 – 5.18 · 7 天 · 3 位同行</span><span class="spec">Caption · SF 13</span></div>
+        <div class="type-row"><span class="eyebrow">下一趟 · 合计支出</span><span class="spec">Eyebrow · 11 tracking 0.8</span></div>
+        <div class="type-row"><span class="num" style="font-size:30px">¥3,240.50</span><span class="spec">Number · SF Rounded tabular</span></div>
+      </div>
+
+      <div class="tbox">
+        <div class="k">形状 · 阴影 · 玻璃</div>
+        <div class="demo" style="margin-bottom:20px">
+          <div class="r" style="border-radius:10px"></div>
+          <div class="r" style="border-radius:14px"></div>
+          <div class="r" style="border-radius:18px"></div>
+          <div class="r" style="border-radius:22px"></div>
+          <div class="r" style="border-radius:28px"></div>
+          <div class="r" style="border-radius:999px"></div>
+        </div>
+        <div class="glass-demo">
+          <div class="contour"></div>
+          <div class="gl">玻璃只浮在内容之上</div>
+        </div>
+        <p class="note" style="margin:14px 0 0">圆角 10 / 14 / 18 / 22 / 28 + 胶囊；阴影两层（贴地 1px + 大范围柔和）；卡片用纯色 + 发丝边，不用玻璃。</p>
+      </div>
+
+      <div class="tbox">
+        <div class="k">封面兜底 · 8 组双色渐变 + 等高线</div>
+        <div class="covers">
+          <div class="cv g1"><div class="contour"></div><span>晨雾</span></div>
+          <div class="cv g2"><div class="contour"></div><span>暮霞</span></div>
+          <div class="cv g3"><div class="contour"></div><span>远山</span></div>
+          <div class="cv g4"><div class="contour"></div><span>湖光</span></div>
+          <div class="cv g5"><div class="contour"></div><span>花火</span></div>
+          <div class="cv g6"><div class="contour"></div><span>深海</span></div>
+          <div class="cv g7"><div class="contour"></div><span>云海</span></div>
+          <div class="cv g8"><div class="contour"></div><span>林间</span></div>
+        </div>
+        <p class="note" style="margin:14px 0 0">真封面（http/https/data）优先；没有就按名字 hash 取定一组，同一趟永远是同一张。占位不写回 payload。</p>
+      </div>
+    </div>
+  </section>
+
+  <h2 class="sec">各模块 · 手机布局</h2>
+  <p class="sub">390 × 844，浅色。每张下面三行是这一屏的设计要点。</p>
+
+  <section class="screens">
+
+    <!-- ============ 1. 行程 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+
+          <div class="pad row between" style="align-items:flex-end;margin-top:4px">
+            <div>
+              <div class="eyebrow">山外山 · 旅行工作台</div>
+              <h1 class="h1" style="margin-top:6px">我的行程</h1>
+            </div>
+            <button class="gbtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+
+          <div class="pad" style="margin-top:16px">
+            <div class="hero g1">
+              <div class="contour"></div>
+              <div class="scrim"></div>
+              <div class="hero-top">
+                <span class="gpill">计划中</span>
+                <span class="gpill">还有 12 天</span>
+              </div>
+              <div class="hero-bot">
+                <div class="hero-title">日本 · 东京大阪</div>
+                <div class="hero-sub">5.12 – 5.18 · 7 天 · 3 位同行</div>
+                <div class="row" style="gap:12px;margin-top:12px">
+                  <svg class="ring44" viewBox="0 0 44 44">
+                    <circle cx="22" cy="22" r="18" fill="none" stroke="rgba(255,255,255,.28)" stroke-width="4"/>
+                    <circle cx="22" cy="22" r="18" fill="none" stroke="#fff" stroke-width="4" stroke-linecap="round" stroke-dasharray="113.1" stroke-dashoffset="65.6" transform="rotate(-90 22 22)"/>
+                  </svg>
+                  <div class="grow">
+                    <div class="hero-k">已花 ¥3,240</div>
+                    <div class="hero-k2">预算 ¥8,000 · 41%</div>
+                  </div>
+                  <div class="avatars"><span>林</span><span>苏</span><span>陈</span></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chiprail pad" style="margin-top:16px">
+            <span class="chip on">全部 <b>5</b></span>
+            <span class="chip">进行中 <b>1</b></span>
+            <span class="chip">计划中 <b>2</b></span>
+            <span class="chip">已结束 <b>2</b></span>
+          </div>
+
+          <div class="pad" style="margin-top:14px;display:flex;flex-direction:column;gap:12px">
+            <div class="card tcard">
+              <div class="thumb g3"><div class="contour"></div></div>
+              <div class="grow">
+                <div class="row between"><div class="tt">瑞士 · 湖光山色</div><span class="pill blue">计划中</span></div>
+                <div class="tsub">苏黎世 / 因特拉肯 · 9.28 – 10.6</div>
+                <div class="tmeta"><span>9 天</span><span>6/12 地点</span><span class="num">¥1,280</span></div>
+                <div class="bar"><i style="width:36%"></i></div>
+              </div>
+            </div>
+            <div class="card tcard">
+              <div class="thumb g2"><div class="contour"></div></div>
+              <div class="grow">
+                <div class="row between"><div class="tt">泰国 · 普吉岛</div><span class="pill gray">已结束</span></div>
+                <div class="tsub">普吉 · 1.18 – 1.24</div>
+                <div class="tmeta"><span>7 天</span><span>9/9 地点</span><span class="num">¥6,120</span></div>
+                <div class="bar"><i style="width:100%"></i></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fade"></div>
+          <nav class="tabbar">
+            <div class="tab on"><svg class="ic"><use href="#i-bag"/></svg><span>行程</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-pin"/></svg><span>规划</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-card"/></svg><span>记账</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-list"/></svg><span>准备</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></div>
+          </nav>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>① 行程首页 · 下一趟做 Hero</h3>
+        <ul>
+          <li>第一张满足「进行中 / 计划中」的行程升成 224pt 封面 Hero，其余进列表；已结束的不做 Hero</li>
+          <li>封面 = 真图（trip.cover）或按名字 hash 的渐变 + 等高线；底部 scrim 上压宋体 26 标题</li>
+          <li>Hero 里塞进最该一眼看到的三个数：倒计时、预算环、同行人；列表卡只留标题 / 日期 / 三个指标 / 进度条</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ 2. 行程详情 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="dhero g4">
+            <div class="contour"></div>
+            <div class="scrim"></div>
+            <div class="status" style="color:#fff"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+            <div class="nav">
+              <button class="gbtn on-hero"><svg class="ic"><use href="#i-back"/></svg></button>
+              <button class="gbtn on-hero"><svg class="ic"><use href="#i-dots"/></svg></button>
+            </div>
+            <div class="txt">
+              <span class="gpill">计划中 · 还有 12 天</span>
+              <h2 style="margin-top:10px">日本 · 东京大阪</h2>
+              <p>5.12 – 5.18 · 7 天 6 晚 · 3 位同行</p>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:14px;display:flex;flex-direction:column;gap:12px">
+            <div class="tiles">
+              <div class="card tile"><div class="v">4<small>/9</small></div><div class="l">已排地点</div></div>
+              <div class="card tile"><div class="v">¥3,240</div><div class="l">已花</div></div>
+              <div class="card tile"><div class="v">12</div><div class="l">账单</div></div>
+            </div>
+
+            <div class="card" style="padding:16px">
+              <div class="row" style="gap:16px">
+                <svg class="ring72" viewBox="0 0 72 72">
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="#EEECE4" stroke-width="6"/>
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="url(#ringgrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="111" transform="rotate(-90 36 36)"/>
+                  <defs><linearGradient id="ringgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6FED"/><stop offset="1" stop-color="#17B8A6"/></linearGradient></defs>
+                  <text x="36" y="40" text-anchor="middle" font-size="15" font-weight="700" fill="#101B2D" font-family="SF Pro Rounded, system-ui">41%</text>
+                </svg>
+                <div class="grow">
+                  <div class="eyebrow">预算</div>
+                  <div class="row" style="gap:6px;align-items:baseline;margin-top:6px">
+                    <span class="num" style="font-size:22px">¥3,240</span><span style="font-size:12px;color:var(--muted)">/ ¥8,000</span>
+                  </div>
+                  <div style="font-size:11.5px;color:var(--muted);margin-top:6px">剩余 ¥4,760 · 日均约 ¥463</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="card" style="padding:16px">
+              <div class="sechead"><h4>结算</h4><span class="more">人均 ¥648 · 5 人分摊</span></div>
+              <div class="kv"><span class="avatar-sm">林</span><span class="n">林深</span><svg class="ic" style="width:13px;height:13px;color:var(--faint)"><use href="#i-arrow"/></svg><span class="n">苏晚</span><span class="a">¥320</span></div>
+              <div class="kv"><span class="avatar-sm v">苏</span><span class="n">苏晚</span><svg class="ic" style="width:13px;height:13px;color:var(--faint)"><use href="#i-arrow"/></svg><span class="n">陈屿</span><span class="a">¥180</span></div>
+              <div class="kv"><span class="avatar-sm t">陈</span><span class="n">陈屿</span><svg class="ic" style="width:13px;height:13px;color:var(--faint)"><use href="#i-arrow"/></svg><span class="n">林深</span><span class="a">¥96</span></div>
+            </div>
+
+            <div class="gpills">
+              <div class="gp"><svg class="ic"><use href="#i-doc"/></svg>行程单</div>
+              <div class="gp"><svg class="ic"><use href="#i-map"/></svg>路线</div>
+              <div class="gp"><svg class="ic"><use href="#i-pencil"/></svg>编辑</div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>② 行程详情 · 封面 + 三格 + 结算</h3>
+        <ul>
+          <li>256pt 封面顶到状态栏，返回 / 更多是玻璃圆钮；标题与状态压在 scrim 上</li>
+          <li>三个 StatTile 一眼看清「排了多少、花了多少、记了几笔」，预算环用品牌渐变</li>
+          <li>结算与同行人保留原有口径，只换卡片与头像；三个玻璃胶囊做高频动作入口</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ 3. 规划 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+
+          <div class="pad row between" style="align-items:flex-end;margin-top:4px">
+            <div>
+              <div class="eyebrow">日本 · 东京大阪</div>
+              <h1 class="h1" style="margin-top:6px">规划</h1>
+            </div>
+            <div class="row" style="gap:8px">
+              <button class="gbtn dark"><svg class="ic"><use href="#i-pencil"/></svg></button>
+              <button class="gbtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+
+          <div class="chiprail pad" style="margin-top:14px">
+            <span class="chip on">东京大阪 <b>9</b></span>
+            <span class="chip">西安 <b>4</b></span>
+            <span class="chip">大理 <b>7</b></span>
+          </div>
+
+          <div class="dayrail pad" style="margin-top:14px">
+            <div class="day on"><b>D1</b><span>5.12</span><em>3 个</em></div>
+            <div class="day"><b>D2</b><span>5.13</span><em>4 个</em></div>
+            <div class="day"><b>D3</b><span>5.14</span><em>2 个</em></div>
+            <div class="day"><b>D4</b><span>5.15</span><em>0 个</em></div>
+            <div class="day plan"><b>待规划</b><span>2 个</span></div>
+          </div>
+
+          <div class="pad" style="margin-top:16px">
+            <div class="row between" style="padding:0 4px 4px">
+              <h2 class="h2">第 1 天 <span style="font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);margin-left:6px">5.12 周一</span></h2>
+              <span style="font-size:11.5px;color:var(--faint);font-weight:600">3 个</span>
+            </div>
+            <div class="tl">
+              <div class="stop">
+                <div class="rail"><div class="dot">1</div><div class="line"></div></div>
+                <div class="body">
+                  <div class="row"><span class="nm">浅草寺</span><span class="price">¥50</span></div>
+                  <div class="sb">台东区 · 雷门 → 仲见世</div>
+                </div>
+              </div>
+              <div class="stop">
+                <div class="rail"><div class="dot">2</div><div class="line"></div></div>
+                <div class="body">
+                  <div class="row"><span class="nm">东京晴空塔</span></div>
+                  <div class="sb">墨田区 · <span class="warn">待定位</span></div>
+                </div>
+              </div>
+              <div class="stop">
+                <div class="rail"><div class="dot">3</div></div>
+                <div class="body">
+                  <div class="row"><span class="nm">秋叶原</span></div>
+                  <div class="sb">千代田区 · 电器街</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="row between" style="padding:14px 4px 4px">
+              <h2 class="h2">第 2 天 <span style="font-family:var(--sans);font-size:12px;font-weight:600;color:var(--muted);margin-left:6px">5.13 周二</span></h2>
+              <span style="font-size:11.5px;color:var(--faint);font-weight:600">4 个</span>
+            </div>
+            <div class="tl">
+              <div class="stop">
+                <div class="rail"><div class="dot d2">1</div><div class="line t"></div></div>
+                <div class="body">
+                  <div class="row"><span class="nm">筑地场外市场</span><span class="price">¥80</span></div>
+                  <div class="sb">中央区 · 早市</div>
+                </div>
+              </div>
+              <div class="stop">
+                <div class="rail"><div class="dot d2">2</div></div>
+                <div class="body">
+                  <div class="row"><span class="nm">银座</span></div>
+                  <div class="sb">中央区 · 逛街</div>
+                </div>
+              </div>
+            </div>
+
+            <div class="addrow" style="margin-top:10px"><svg class="ic"><use href="#i-plus"/></svg>加一个地点</div>
+          </div>
+
+          <div class="fade"></div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="ic"><use href="#i-bag"/></svg><span>行程</span></div>
+            <div class="tab on"><svg class="ic"><use href="#i-pin"/></svg><span>规划</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-card"/></svg><span>记账</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-list"/></svg><span>准备</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></div>
+          </nav>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>③ 规划 · 天轨道 + 路线时间轴</h3>
+        <ul>
+          <li>顶部 DayRail：每天一张小卡（D1 / 日期 / 个数），选中用品牌渐变；「待规划」用虚线边</li>
+          <li>列表改成时间轴：左边序号圆点 + 同色连线，右边名字 / 副行 / 门票；待定位用橙色文字，不只靠颜色</li>
+          <li>拖拽仍只在当天内；「加一个地点」做成虚线行，比工具栏加号更好点</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ 4. 记账 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+
+          <div class="pad row between" style="align-items:flex-end;margin-top:4px">
+            <div>
+              <div class="eyebrow">全部行程</div>
+              <h1 class="h1" style="margin-top:6px">记账</h1>
+            </div>
+            <div class="row" style="gap:8px">
+              <button class="gbtn dark"><svg class="ic"><use href="#i-swap"/></svg></button>
+              <button class="gbtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+            </div>
+          </div>
+
+          <div class="chiprail pad" style="margin-top:14px">
+            <span class="chip on">全部</span>
+            <span class="chip">东京大阪</span>
+            <span class="chip">瑞士</span>
+            <span class="chip">普吉岛</span>
+          </div>
+
+          <div class="pad" style="margin-top:14px">
+            <div class="card" style="padding:18px">
+              <div class="eyebrow">合计支出</div>
+              <div class="bigamt" style="margin-top:8px">¥3,240<span style="font-size:20px;color:var(--muted)">.50</span></div>
+              <div class="stack">
+                <i style="width:38%;background:#2F6FED"></i>
+                <i style="width:26%;background:#7C5CFC"></i>
+                <i style="width:20%;background:#E8963C"></i>
+                <i style="width:10%;background:#17B8A6"></i>
+                <i style="width:6%;background:#E8608F"></i>
+              </div>
+              <div class="legend">
+                <span><i style="background:#2F6FED"></i>交通 <b>38%</b></span>
+                <span><i style="background:#7C5CFC"></i>住宿 <b>26%</b></span>
+                <span><i style="background:#E8963C"></i>餐饮 <b>20%</b></span>
+                <span><i style="background:#17B8A6"></i>门票 <b>10%</b></span>
+                <span><i style="background:#E8608F"></i>其他 <b>6%</b></span>
+              </div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:18px">
+            <div class="dhead"><span>5月12日 · 周一</span><b>¥320</b></div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="brow">
+                <div class="sq blue"><svg class="ic"><use href="#i-plane"/></svg></div>
+                <div><div class="t">新干线 东京 → 京都</div><div class="m">林深垫付 · 交通</div></div>
+                <div class="amt">¥280</div>
+              </div>
+              <div class="brow">
+                <div class="sq orange"><svg class="ic"><use href="#i-food"/></svg></div>
+                <div><div class="t">拉面</div><div class="m">苏晚垫付 · 餐饮</div></div>
+                <div class="amt">¥40</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:16px">
+            <div class="dhead"><span>5月11日 · 周日</span><b>¥1,060</b></div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="brow">
+                <div class="sq violet"><svg class="ic"><use href="#i-bed"/></svg></div>
+                <div><div class="t">新宿酒店 3 晚</div><div class="m">林深垫付 · 住宿</div></div>
+                <div class="amt">¥980</div>
+              </div>
+              <div class="brow">
+                <div class="sq teal"><svg class="ic"><use href="#i-ticket"/></svg></div>
+                <div><div class="t">浅草寺门票</div><div class="m">陈屿垫付 · 门票</div></div>
+                <div class="amt">¥80</div>
+              </div>
+            </div>
+          </div>
+
+          <div class="fade"></div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="ic"><use href="#i-bag"/></svg><span>行程</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-pin"/></svg><span>规划</span></div>
+            <div class="tab on"><svg class="ic"><use href="#i-card"/></svg><span>记账</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-list"/></svg><span>准备</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></div>
+          </nav>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>④ 记账 · 合计卡 + 分类堆叠条</h3>
+        <ul>
+          <li>顶部合计卡：圆角数字 34pt + 分类占比堆叠条 + 图例（颜色 + 百分比，双编码）</li>
+          <li>流水按日期分组、日期头吸顶；分类用「着色圆角方块 + 符号」，金额右对齐等宽数字</li>
+          <li>工具栏左侧结算、右侧记一笔；结算与记一笔仍走 sheet，不改成整页</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ 5. 准备 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+
+          <div class="pad row between" style="align-items:flex-end;margin-top:4px">
+            <div>
+              <div class="eyebrow">日本 · 东京大阪</div>
+              <h1 class="h1" style="margin-top:6px">准备</h1>
+            </div>
+            <button class="gbtn"><svg class="ic"><use href="#i-plus"/></svg></button>
+          </div>
+
+          <div class="pad" style="margin-top:16px">
+            <div class="card" style="padding:16px">
+              <div class="row" style="gap:16px">
+                <svg class="ring72" viewBox="0 0 72 72">
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="#EEECE4" stroke-width="6"/>
+                  <circle cx="36" cy="36" r="30" fill="none" stroke="url(#packgrad)" stroke-width="6" stroke-linecap="round" stroke-dasharray="188.5" stroke-dashoffset="57.9" transform="rotate(-90 36 36)"/>
+                  <defs><linearGradient id="packgrad" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2F6FED"/><stop offset="1" stop-color="#17B8A6"/></linearGradient></defs>
+                  <text x="36" y="38" text-anchor="middle" font-size="13" font-weight="700" fill="#101B2D" font-family="SF Pro Rounded, system-ui">18/26</text>
+                </svg>
+                <div class="grow">
+                  <div class="eyebrow">打包进度</div>
+                  <div style="font-size:13px;color:var(--ink2);margin-top:7px;font-weight:600">还差 8 件 · 衣物最多</div>
+                  <div class="bar" style="margin-top:10px"><i style="width:69%"></i></div>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:18px">
+            <div class="sechead" style="padding-left:4px"><h4>证件与文件</h4><span class="more">2/4</span></div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="prow done"><span class="check on"><svg class="ic"><use href="#i-check"/></svg></span><span>护照</span><span class="c">必带</span></div>
+              <div class="prow done"><span class="check on"><svg class="ic"><use href="#i-check"/></svg></span><span>身份证</span><span class="c">必带</span></div>
+              <div class="prow"><span class="check"></span><span>签证</span><span class="c">必带</span></div>
+              <div class="prow"><span class="check"></span><span>保险单</span><span class="c">电子</span></div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:18px">
+            <div class="sechead" style="padding-left:4px"><h4>衣物</h4><span class="more">6/8</span></div>
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="prow done"><span class="check on"><svg class="ic"><use href="#i-check"/></svg></span><span>冲锋衣</span></div>
+              <div class="prow"><span class="check"></span><span>速干衣 ×2</span></div>
+              <div class="prow"><span class="check"></span><span>舒适步行鞋</span></div>
+            </div>
+          </div>
+
+          <div class="quickadd">
+            <span>加一件物品…</span>
+            <div class="send"><svg class="ic"><use href="#i-plus"/></svg></div>
+          </div>
+
+          <nav class="tabbar">
+            <div class="tab"><svg class="ic"><use href="#i-bag"/></svg><span>行程</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-pin"/></svg><span>规划</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-card"/></svg><span>记账</span></div>
+            <div class="tab on"><svg class="ic"><use href="#i-list"/></svg><span>准备</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></div>
+          </nav>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>⑤ 准备 · 进度环 + 勾选清单 + 快加条</h3>
+        <ul>
+          <li>顶部进度环 18/26 + 「还差 8 件 · 衣物最多」；每个分类头右侧给该分类计数</li>
+          <li>勾选态：空心圆 → 渐变实心 + 白勾，文字划线变淡，行高不变；配轻触反馈</li>
+          <li>底部快加条是玻璃层，贴在 tab bar 上方；键盘弹出随安全区上移</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+    <!-- ============ 6. 我的 ============ -->
+    <figure class="board">
+      <div class="phone">
+        <div class="island"></div>
+        <div class="screen">
+          <div class="status"><b>9:41</b><div class="stat-r"><span class="sig"><i></i><i></i><i></i><i></i></span><span class="batt"><i></i></span></div></div>
+
+          <div class="pad row between" style="align-items:flex-end;margin-top:4px">
+            <div>
+              <div class="eyebrow">山外山</div>
+              <h1 class="h1" style="margin-top:6px">我的</h1>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:16px">
+            <div class="card prof">
+              <div class="bigav">林</div>
+              <div class="grow">
+                <div class="nm">林深</div>
+                <div class="sp"><span class="dot-g"></span>家庭共享空间 · 已同步</div>
+              </div>
+              <span class="pill blue">个人空间</span>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:12px">
+            <div class="card" style="padding:16px">
+              <div class="sechead"><h4>同步</h4></div>
+              <div class="kv"><span class="muted" style="color:var(--muted);font-size:12.5px">状态</span><span class="a" style="color:var(--green);margin-left:auto;font-family:var(--sans);font-size:12.5px">已同步</span></div>
+              <div class="kv"><span class="muted" style="color:var(--muted);font-size:12.5px">版本</span><span style="margin-left:auto;font-family:var(--round);font-size:12.5px;font-weight:700">rev 128</span></div>
+              <div class="kv"><span class="muted" style="color:var(--muted);font-size:12.5px">上次同步</span><span style="margin-left:auto;font-size:12.5px;color:var(--muted)">12月17日 15:20</span></div>
+              <div class="gp" style="margin-top:12px;height:42px">立即同步</div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:12px">
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="rowlink"><svg class="ic" style="color:var(--brand)"><use href="#i-doc"/></svg><span>设计画廊</span><span class="c"><svg class="ic"><use href="#i-right"/></svg></span></div>
+            </div>
+          </div>
+
+          <div class="pad" style="margin-top:12px">
+            <div class="card" style="padding:0;overflow:hidden">
+              <div class="rowlink danger" style="justify-content:center">退出登录</div>
+            </div>
+          </div>
+
+          <div class="fade"></div>
+          <nav class="tabbar">
+            <div class="tab"><svg class="ic"><use href="#i-bag"/></svg><span>行程</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-pin"/></svg><span>规划</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-card"/></svg><span>记账</span></div>
+            <div class="tab"><svg class="ic"><use href="#i-list"/></svg><span>准备</span></div>
+            <div class="tab on"><svg class="ic"><use href="#i-user"/></svg><span>我的</span></div>
+          </nav>
+        </div>
+      </div>
+      <figcaption class="cap">
+        <h3>⑥ 我的 · 资料卡 + 同步卡</h3>
+        <ul>
+          <li>头像用品牌渐变圆环 + 宋体首字；空间类型做成胶囊，离线/待同步在头像行直接显示圆点 + 文案</li>
+          <li>同步信息仍是一张卡：状态 / 版本 / 上次同步 + 玻璃胶囊「立即同步」</li>
+          <li>开发入口与退出登录各占一行，退出用红色文字，不用红色整块底</li>
+        </ul>
+      </figcaption>
+    </figure>
+
+  </section>
+</div>
+</body>
+</html>
